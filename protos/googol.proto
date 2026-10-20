@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package googol;
+
+import "google/protobuf/empty.proto";
+
+// =====================================================================
+//  Googol - contrato gRPC (Meta 1)
+//  Gerar codigo:  ver protos/generate-gRPC-code.sh
+//  Regra: este ficheiro e o CONTRATO entre os dois elementos do grupo.
+//  Alteracoes so por acordo.
+// =====================================================================
+
+// ---------------------------------------------------------------------
+//  URL Queue  (processo proprio)
+//  Take empresta um URL com "lease"; se o Downloader morrer, o lease
+//  expira e o URL volta a fila (nenhum URL se perde).
+// ---------------------------------------------------------------------
+service UrlQueue {
+  rpc Put  (PutRequest)  returns (PutReply);               // idempotente (dedupe)
+  rpc Take (TakeRequest) returns (TakeReply);              // url vazio = sem trabalho
+  rpc Done (LeaseRef)    returns (google.protobuf.Empty);  // concluido com sucesso
+  rpc Fail (LeaseRef)    returns (google.protobuf.Empty);  // falhou: volta a fila (max tentativas)
+}
+
+message PutRequest { repeated string urls = 1; }
+message PutReply   { uint32 added = 1; }
+message TakeRequest { string downloader_id = 1; }
+message TakeReply   { string url = 1; string lease_id = 2; }
+message LeaseRef    { string lease_id = 1; }
+
+// ---------------------------------------------------------------------
+//  Barrel  (replica do indice; pelo menos 2)
+// ---------------------------------------------------------------------
+service Barrel {
+  // Entrega do multicast (B-deliver). Idempotente: duplicados sao filtrados por MsgId.
+  rpc Apply   (IndexUpdate)          returns (ApplyAck);
+  // Pesquisa: todos os termos (AND), ordenada por ligacoes recebidas, paginada.
+  rpc Search  (SearchRequest)        returns (SearchReply);
+  rpc Inbound (InboundRequest)       returns (InboundReply);
+  // Estado do Barrel (usado pela Gateway para saber quem esta ACTIVE e os tamanhos).
+  rpc Info    (google.protobuf.Empty) returns (BarrelInfo);
+  // Anti-entropia (arranque): devolve os updates que o chamador ainda nao tem.
+  rpc Sync    (SyncRequest)          returns (stream IndexUpdate);
+  // Lista de MsgIds ja aplicados (para o outro lado empurrar o que me falta).
+  rpc Digest  (google.protobuf.Empty) returns (stream MsgId);
+}
+
+message MsgId {
+  string sender = 1;   // id unico da instancia do Downloader (ou do Barrel que originou)
+  uint64 seq    = 2;   // numero de sequencia crescente por sender
+}
+
+message IndexUpdate {
+  MsgId  id      = 1;
+  string url     = 2;
+  string title   = 3;
+  string snippet = 4;           // citacao curta
+  repeated string words = 5;    // palavras distintas, ja normalizadas
+  repeated string links = 6;    // URLs absolutos encontrados na pagina
+  bool   forwarded = 7;         // true se reenviado por outro Barrel (R-multicast)
+}
+
+message ApplyAck {
+  MsgId id = 1;
+  bool  duplicate = 2;          // true se ja tinha sido aplicado
+}
+
+message SyncRequest {
+  string requester_id = 1;
+  repeated MsgId known = 2;     // ids que o requester ja tem
+}
+
+enum BarrelState {
+  STATE_UNKNOWN = 0;
+  SYNCING = 1;
+  ACTIVE  = 2;
+}
+
+message BarrelInfo {
+  string barrel_id = 1;
+  BarrelState state = 2;
+  uint32 pages = 3;             // paginas indexadas
+  uint32 words = 4;             // palavras distintas no indice
+  uint64 applied = 5;           // updates aplicados
+}
+
+// Pedido/resposta de pesquisa ao nivel do Barrel (termos ja normalizados).
+message SearchRequest {
+  repeated string terms = 1;
+  uint32 page = 2;              // 0-based
+  uint32 page_size = 3;         // 10
+}
+
+message Result {
+  string url = 1;
+  string title = 2;
+  string snippet = 3;
+  uint32 inbound_count = 4;     // ligacoes recebidas de outras paginas
+}
+
+message SearchReply {
+  repeated Result results = 1;
+  uint32 total = 2;             // total de paginas que satisfazem a pesquisa
+  string served_by = 3;         // barrel_id que respondeu
+}
+
+message InboundRequest { string url = 1; uint32 page = 2; uint32 page_size = 3; }
+message InboundReply   { repeated string urls = 1; uint32 total = 2; string served_by = 3; }
+
+// ---------------------------------------------------------------------
+//  Gateway  (unico ponto de entrada dos clientes)
+// ---------------------------------------------------------------------
+service Gateway {
+  rpc Submit  (SubmitRequest)  returns (SubmitReply);         // indexar novo URL (idempotente)
+  rpc Search  (GwSearchRequest) returns (SearchReply);        // texto livre; 10 por pagina
+  rpc Inbound (InboundRequest) returns (InboundReply);        // quem aponta para este URL
+  // Estatisticas em tempo real (PUSH): so emite quando algo muda.
+  rpc WatchStats (google.protobuf.Empty) returns (stream Stats);
+}
+
+message SubmitRequest { string url = 1; }
+message SubmitReply   { bool accepted = 1; string message = 2; }
+
+message GwSearchRequest { string query = 1; uint32 page = 2; }
+
+message QueryCount { string query = 1; uint32 count = 2; }
+
+message BarrelStat {
+  string id = 1;
+  string address = 2;
+  bool   up = 3;
+  BarrelState state = 4;
+  uint32 pages = 5;
+  uint32 words = 6;
+  double avg_response_tenths = 7;   // tempo medio de resposta a pesquisas, em decimas de segundo
+  uint32 searches = 8;              // pesquisas servidas por este Barrel
+}
+
+message Stats {
+  uint64 version = 1;                    // incrementa a cada alteracao
+  repeated QueryCount top_queries = 2;   // 10 pesquisas mais comuns
+  repeated BarrelStat barrels = 3;
+}

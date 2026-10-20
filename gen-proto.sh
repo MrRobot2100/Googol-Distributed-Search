@@ -1,3 +1,3 @@
 #!/bin/sh
-# Gera index_pb2.py e index_pb2_grpc.py a partir de protos/index.proto
-python -m grpc_tools.protoc -I protos --python_out=. --grpc_python_out=. protos/index.proto
+# Gera *_pb2.py e *_pb2_grpc.py a partir de protos/*.proto (correr na raiz do repo)
+python -m grpc_tools.protoc -I protos --python_out=. --grpc_python_out=. protos/index.proto protos/googol.proto
