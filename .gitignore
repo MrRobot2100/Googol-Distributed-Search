@@ -1,0 +1,5 @@
+**/__pycache__
+**/*pb2*
+.venv/
+*.pkl
+data/
