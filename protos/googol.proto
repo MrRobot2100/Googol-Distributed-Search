@@ -6,7 +6,7 @@ import "google/protobuf/empty.proto";
 
 // =====================================================================
 //  Googol - contrato gRPC (Meta 1)
-//  Gerar codigo:  ver protos/generate-gRPC-code.sh
+//  Gerar codigo:  gen-proto.bat (Windows) ou gen-proto.sh, na raiz do repo
 //  Regra: este ficheiro e o CONTRATO entre os dois elementos do grupo.
 //  Alteracoes so por acordo.
 // =====================================================================

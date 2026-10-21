@@ -1,13 +1,13 @@
 # Googol — desenho (Meta 1)
 
-Base: tutorial 3 (IndexServer + Robot), Python 3 + gRPC. Contrato em `protos/googol.proto`.
+Python 3 + gRPC. Contrato em `protos/googol.proto`; código em `src/` (um pacote por componente, ver `README.md`).
 Material da cadeira usado: t05 (semânticas, idempotência), t06 (callbacks/streams), t07–t08 (reliable multicast), t04 (locks/Condition).
 
 ## 1. Decisões de base
 
 | Decisão | Escolha | Porquê |
 |---|---|---|
-| Linguagem/RPC | Python + gRPC | Coberto pelo tutorial 3; BeautifulSoup já no `robot.py` |
+| Linguagem/RPC | Python + gRPC | Coberto pelo tutorial 3 das PL; BeautifulSoup para o parse de HTML |
 | Grupo de Barrels | Estático, 2 membros, em `config.json` | O enunciado deixa fixar 2 réplicas; evita algoritmo de membership |
 | Updates ao índice | Idempotentes (estruturas são **conjuntos**) | Retry/duplicados não estragam o ranking (t05) |
 | Ordem das mensagens | Não necessária | Os updates comutam (união de conjuntos); justificar no relatório |
@@ -18,14 +18,14 @@ Material da cadeira usado: t05 (semânticas, idempotência), t06 (callbacks/stre
 
 | Processo | Porto | Estado |
 |---|---|---|
-| `queue_server.py` | 50050 | fila + vistos + leases (persistido) |
-| `gateway.py` | 50051 | sem índice; só estatísticas em memória |
-| `barrel.py --id b1` | 50061 | índice completo + log |
-| `barrel.py --id b2` | 50062 | idem |
-| `downloader.py` × N | — | nenhum (só `seq` em memória) |
-| `client.py` | — | nenhum |
+| `python -m queue_server` | 50050 | fila + vistos + leases (persistido) |
+| `python -m gateway` | 50051 | sem índice; só estatísticas em memória |
+| `python -m barrel --id b1` | 50061 | índice completo + log |
+| `python -m barrel --id b2` | 50062 | idem |
+| `python -m downloader` × N | — | nenhum (só `seq` em memória) |
+| `python -m client` | — | nenhum |
 
-`config.json`: endereços da queue, da gateway e dos barrels (id + endereço).
+Todos os comandos correm dentro de `src/`. `config.json` (raiz do repo): endereços da queue, da gateway e dos barrels (id + endereço).
 
 ## 3. Barrel
 
