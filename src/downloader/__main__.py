@@ -45,7 +45,8 @@ def parse_page(url, html):
 
 def run():
     cfg = config.load()
-    my_id = f"dl-{uuid.uuid4().hex[:8]}"  # novo em cada arranque ("incarnation", t05)
+    my_id = f"dl-{uuid.uuid4().hex[:8]}"  # novo em cada arranque
+    seq = 0  # nº da última ficha deste Downloader
     queue = pb_grpc.UrlQueueStub(grpc.insecure_channel(cfg["queue"]))
     barrels = {
         b["id"]: pb_grpc.BarrelStub(grpc.insecure_channel(b["address"]))
@@ -69,6 +70,21 @@ def run():
         print(f"  título: {title}")
         print(f"  citação: {excerpt[:80]}...")
         print(f"  {len(words)} palavras, {len(links)} links")
+        seq += 1
+        update = pb.IndexUpdate(
+            id=pb.MsgId(sender=my_id, seq=seq),  # carimbo único de cada ficha
+            url=reply.url,
+            title=title,
+            snippet=excerpt,
+            words=sorted(set(words)),  # cada palavra só uma vez
+            links=links,
+        )
+        for barrel_id, stub in barrels.items():         # entrega a ficha a cada Barrel     
+            try:
+                ack = stub.Apply(update, timeout=5)  # espera até 5 s pela resposta do barrel
+                print(f"  {barrel_id}: ACK (duplicado={ack.duplicate})")
+            except grpc.RpcError as e:
+                print(f"  {barrel_id}: falhou ({e.code().name})")
         queue.Put(pb.PutRequest(urls=links))  # manda links para a queue (lá, através do seen, serão identificados os novos)
         queue.Done(pb.LeaseRef(lease_id=reply.lease_id))  # tarefa feita
 
