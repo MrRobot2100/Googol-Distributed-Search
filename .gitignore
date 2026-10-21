@@ -2,4 +2,5 @@
 **/*pb2*
 .venv/
 *.pkl
-data/
+data/*
+!data/.gitkeep

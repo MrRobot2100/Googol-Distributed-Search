@@ -1,0 +1,8 @@
+{
+  "queue":   "localhost:50050",
+  "gateway": "localhost:50051",
+  "barrels": [
+    {"id": "b1", "address": "localhost:50061"},
+    {"id": "b2", "address": "localhost:50062"}
+  ]
+}
