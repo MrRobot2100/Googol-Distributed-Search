@@ -1,18 +1,46 @@
-"""Downloader: visita páginas e envia-as aos Barrels (DESIGN §4 e §5).   Responsável: Elemento A
+"""Downloader: visita páginas e envia-as aos Barrels.   Responsável: Elemento A
 
 Correr (dentro de src/):  python -m downloader      (vários ao mesmo tempo, em terminais diferentes)
 """
+import time
 import uuid
+from urllib.parse import urldefrag, urljoin
 
 import grpc
+import requests
+from bs4 import BeautifulSoup
 
 import googol_pb2 as pb
 import googol_pb2_grpc as pb_grpc
 from common import config
+from common.text import normalize_words
 
 # Sem User-Agent a Wikipédia responde 403 (visto no PL3)
 HEADERS = {"User-Agent": "GoogolBot/0.1 (projeto SD FCTUC)"}
 FETCH_TIMEOUT = 10
+
+
+def parse_page(url, html):
+    """HTML -> (título, citação, palavras, links absolutos)."""
+    soup = BeautifulSoup(html, "html.parser")
+    title = soup.title.get_text(strip=True) if soup.title else url
+    for tag in soup(["script", "style"]):  # é código, não texto da página
+        tag.decompose()  # tira todo o script e o style
+
+    excerpt = ""
+    for p in soup.find_all("p"):
+        excerpt = p.get_text(" ", strip=True)
+        if excerpt:  # fica com o 1.º parágrafo que tem texto
+            break
+
+    words = normalize_words(soup.get_text(" "))
+
+    links = set()  # evita o mesmo link 2 vezes na mesma página
+    for a in soup.find_all("a", href=True):
+        link, _ = urldefrag(urljoin(url, a["href"]))  # junta a parte inicial aos links encontrados (https...), tira o #
+        if link.startswith(("http://", "https://")):  # apenas links web (sem javascript e mailto)
+            links.add(link)
+    return title, excerpt[:200], words, sorted(links)
 
 
 def run():
@@ -24,14 +52,25 @@ def run():
         for b in cfg["barrels"]
     }
     print(f"Downloader {my_id} a arrancar")
-
-    # TODO (DESIGN §4):
-    #   loop:
-    #     url, lease = queue.Take(...)       vazio -> sleep(1)
-    #     descarregar com requests (HEADERS, FETCH_TIMEOUT); erro -> queue.Fail(lease)
-    #     BeautifulSoup -> título, citação, palavras (common.text), links absolutos
-    #     IndexUpdate com MsgId(my_id, seq) -> multicast fiável aos Barrels (DESIGN §5)
-    #     queue.Put(links); queue.Done(lease)
+    while True:
+        reply = queue.Take(pb.TakeRequest(downloader_id=my_id))  # pede tarefa à queue
+        if not reply.url:  # fila vazia: espera 1 s e volta a pedir
+            time.sleep(1)
+            continue
+        try:
+            resp = requests.get(reply.url, headers=HEADERS, timeout=FETCH_TIMEOUT)  # tenta ir à página
+            resp.raise_for_status()  # 404, 500... também conta como erro
+        except requests.RequestException as e:
+            print(f"Falhou {reply.url}: {e}")
+            queue.Fail(pb.LeaseRef(lease_id=reply.lease_id))
+            continue
+        print(f"Descarreguei {reply.url} ({len(resp.text)} caracteres)")
+        title, excerpt, words, links = parse_page(reply.url, resp.text)
+        print(f"  título: {title}")
+        print(f"  citação: {excerpt[:80]}...")
+        print(f"  {len(words)} palavras, {len(links)} links")
+        queue.Put(pb.PutRequest(urls=links))  # manda links para a queue (lá, através do seen, serão identificados os novos)
+        queue.Done(pb.LeaseRef(lease_id=reply.lease_id))  # tarefa feita
 
 
 if __name__ == "__main__":
