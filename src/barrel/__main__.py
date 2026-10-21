@@ -7,6 +7,7 @@ Correr (dentro de src/):  python -m barrel --id b1
                           python -m barrel --id b2
 """
 import argparse
+import threading
 from concurrent import futures
 
 import grpc
@@ -22,7 +23,12 @@ class BarrelServicer(pb_grpc.BarrelServicer):
     def __init__(self, barrel_id, cfg):
         self.barrel_id = barrel_id
         self.cfg = cfg
-        # TODO: pages, index, inbound, applied (DESIGN §3) e um RLock
+        self.lock = threading.RLock()   # protege todas as estruturas abaixo
+        self.pages = {}                 # url -> {"title": ..., "snippet": ...}
+        self.index = {}                 # palavra -> set(url)
+        self.inbound = {}               # url -> set(url_origem), também para URLs ainda não indexados
+        self.applied = set()            # (sender, seq) dos updates já aplicados
+        self.state = pb.ACTIVE          # TODO (A): SYNCING durante o Sync do arranque, ACTIVE no fim
 
     # ---- Elemento A: multicast fiável ----
     def Apply(self, request, context):
