@@ -65,13 +65,13 @@ o outro com a Gateway e a componente RPC dos Barrels.
 
 | | **Elemento A: Ze Pedro** | **Elemento B: Francisco Bernardo** |
 |---|---|---|
-| Pastas | `queue_server/`, `downloader/` | `gateway/`, `client/` |
+| Pastas | `queue_server/`, `downloader/`, `common/text.py` | `gateway/`, `client/` |
 | URL Queue | `Put`, `Take`, `Done`, `Fail`, leases, varredor, persistência | — |
 | Downloader | ciclo com a Queue, fetch, parse (título, citação, palavras, links), outbox + retry | — |
 | `barrel/` | `Apply` (dedupe por MsgId), reencaminhamento, `Sync`, `Digest` (multicast fiável, DESIGN §5) | `Search`, `Inbound`, `Info`, persistência (log) |
 | Gateway | — | `Submit`, `Search`/`Inbound` com failover, tempos por Barrel, `WatchStats` |
 | Client | — | menu, paginação 10 em 10, retry, estatísticas ao vivo |
-| Partilhado | `common/text.py` (normalização), `googol.proto`, testes, relatório, README | idem |
+| Partilhado | `googol.proto`, testes, relatório, README | idem |
 
 `common/` é partilhado: avisar o outro antes de mudar.
 

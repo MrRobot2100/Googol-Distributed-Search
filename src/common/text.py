@@ -1,13 +1,11 @@
-"""Normalização de texto (DESIGN §3).
-
-TEM de ser usada pelo Downloader (ao indexar) e pela Gateway (ao pesquisar):
-se as duas normalizarem de forma diferente, as pesquisas não encontram nada.
-"""
+import re
+import unicodedata
 
 
 def normalize_words(text):
     """Texto livre -> lista de palavras normalizadas.
-
-    TODO: minúsculas, tirar acentos, só tokens com 3+ letras.
+    Minúsculas, sem acentos, só palavras com 3 ou mais letras.
     """
-    raise NotImplementedError
+    text = unicodedata.normalize("NFKD", text.lower())  # "Olá" -> "ola" + acento solto
+    text = text.encode("ascii", "ignore").decode("ascii")  # deita fora os acentos soltos
+    return re.findall(r"[a-z]{3,}", text)  # só sequências de 3+ letras
