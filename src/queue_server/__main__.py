@@ -2,6 +2,10 @@
 
 Correr (dentro de src/):  python -m queue_server
 """
+import threading
+import time
+import uuid
+from collections import deque
 from concurrent import futures
 
 import grpc
@@ -10,32 +14,87 @@ from google.protobuf import empty_pb2
 import googol_pb2 as pb
 import googol_pb2_grpc as pb_grpc
 from common import config
-from common.rpc import todo
+
+LEASE_SECONDS = 60  # tempo que um Downloader tem para acabar um URL
+MAX_ATTEMPTS = 3    # max tentativas de cada url
+SWEEP_SECONDS = 5   # varredor passa a cada 5 sec
 
 
 class UrlQueueServicer(pb_grpc.UrlQueueServicer):
     def __init__(self):
-        # TODO: pending (deque), seen (set), leases (dict) e um Lock
-        pass
+        self.pending = deque()        # URLs esperam pelo downloader
+        self.seen = set()             # todos os URLs que já entraram
+        self.leases = {}              # lease_id -> (url, deadline) emprestados
+        self.attempts = {}            # url -> nº de falhas
+        self.lock = threading.Lock()
 
     def Put(self, request, context):
-        todo(context, "Put: juntar URLs novos (dedupe com seen)")
+        added = 0
+        with self.lock:  # garante que apenas uma thread entra de cada vez
+            for url in request.urls:
+                if url not in self.seen:  # garante que nunca foi visto antes
+                    self.seen.add(url)
+                    self.pending.append(url)
+                    added += 1
+            waiting = len(self.pending)
+        print(f"Put: +{added} novos, {waiting} na fila")
+        return pb.PutReply(added=added)
 
     def Take(self, request, context):
-        todo(context, "Take: tirar 1 URL e criar lease de 60 s")
+        with self.lock:
+            if not self.pending:
+                return pb.TakeReply()  # fila vazia: url ""
+            url = self.pending.popleft()  # tira primeiro url da fila
+            lease_id = uuid.uuid4().hex   # gerar senha única
+            deadline = time.monotonic() + LEASE_SECONDS
+            self.leases[lease_id] = (url, deadline)
+        print(f"Take: {url} -> {request.downloader_id}")
+        return pb.TakeReply(url=url, lease_id=lease_id)
 
     def Done(self, request, context):
-        todo(context, "Done: apagar o lease")
+        with self.lock:
+            lease = self.leases.pop(request.lease_id, None)  # procura a senha e risca-a
+            if lease is not None:
+                self.attempts.pop(lease[0], None)  # apaga as tentativas pq já não interessa
+        return empty_pb2.Empty()
 
     def Fail(self, request, context):
-        todo(context, "Fail: devolver o URL à fila (máx. 3 tentativas)")
+        with self.lock:
+            lease = self.leases.pop(request.lease_id, None)
+            if lease is None:  # se já foi tratado
+                return empty_pb2.Empty()
+            url = lease[0]
+            fails = self.attempts.get(url, 0) + 1  # soma uma tentativa
+            if fails < MAX_ATTEMPTS:  # vê se já está no max
+                self.attempts[url] = fails  # atualiza as attempts
+                self.pending.append(url)    # volta a meter na fila
+                print(f"Fail: {url} volta à fila ({fails} falha(s))")
+            else:  # 3 falhas: desiste, não volta à fila
+                self.attempts.pop(url, None)
+                print(f"Fail: {url} desisto ao fim de {fails} falhas")
+        return empty_pb2.Empty()
+
+    def sweep_expired(self):
+        while True:  # a cada 5 segundos passa o varredor
+            time.sleep(SWEEP_SECONDS)
+            now = time.monotonic()
+            with self.lock:
+                # lista que verifica quais senhas já passaram da deadline
+                expired = [lid for lid, (url, deadline) in self.leases.items()
+                           if deadline < now]
+            for lid in expired:
+                print(f"Lease expirado: {lid}")
+                self.Fail(pb.LeaseRef(lease_id=lid), None)  # chama o fail, volta à fila
 
 
 def serve():
     cfg = config.load()
     port = config.port_of(cfg["queue"])
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
-    pb_grpc.add_UrlQueueServicer_to_server(UrlQueueServicer(), server)
+    servicer = UrlQueueServicer()
+    pb_grpc.add_UrlQueueServicer_to_server(servicer, server)
+    # o varredor vai numa thread à parte, morre sozinha quando fecho
+    threading.Thread(target=servicer.sweep_expired, daemon=True).start()
     server.add_insecure_port(f"0.0.0.0:{port}")
     server.start()
     print(f"URL Queue a correr no porto {port}")
