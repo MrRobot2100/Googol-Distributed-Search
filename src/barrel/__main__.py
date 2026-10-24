@@ -95,14 +95,41 @@ class BarrelServicer(pb_grpc.BarrelServicer):
 
     # ---- Elemento B: pesquisa e estado ----
     def Search(self, request, context):
-        todo(context, "Search: interseção dos termos, ordenar por backlinks, 10 por página")
+        """Páginas com TODAS as palavras, ordenadas por nº de ligações recebidas, 10 de cada vez. 
+        As palavras já vêm normalizadas pela Gateway. Só lê, por isso pode ser repetida noutro Barrel."""
+        terms = set(request.terms)
+        page_size = request.page_size or 10
+        with self.lock:
+            if not terms:
+                return pb.SearchReply(served_by=self.barrel_id)
+            sets = [self.index.get(t, set()) for t in terms]
+            hits = set.intersection(*sets)
+            ranked = sorted(hits, key=lambda url: (-len(self.inbound.get(url, ())), url))
+            total = len(ranked)
+            start = request.page * page_size
+            chosen = ranked[start:start + page_size]
+            results = [
+                pb.Result(url=u, title=self.pages[u]["title"], snippet=self.pages[u]["snippet"],
+                          inbound_count=len(self.inbound.get(u, ())))
+                for u in chosen
+            ]
+        return pb.SearchReply(results=results, total=total, served_by=self.barrel_id)
 
     def Inbound(self, request, context):
-        todo(context, "Inbound: páginas que apontam para o URL")
+        """Páginas conhecidas que apontam para este URL, 10 de cada vez."""
+        page_size = request.page_size or 10
+        with self.lock:
+            sources = sorted(self.inbound.get(request.url, ()))
+        start = request.page * page_size
+        return pb.InboundReply(urls=sources[start:start + page_size], total=len(sources),
+                               served_by=self.barrel_id)
 
     def Info(self, request, context):
-        todo(context, "Info: estado, nº de páginas e de palavras")
-
+        """A Gateway pergunta isto de 2 em 2 s: estás vivo? em que estado? que tamanho tens?"""
+        with self.lock:
+            return pb.BarrelInfo(barrel_id=self.barrel_id, state=self.state,
+                                 pages=len(self.pages), words=len(self.index),
+                                 applied=len(self.applied))
 
 def serve():
     parser = argparse.ArgumentParser()
