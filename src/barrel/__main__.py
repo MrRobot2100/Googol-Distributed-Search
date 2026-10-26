@@ -83,9 +83,18 @@ class BarrelServicer(pb_grpc.BarrelServicer):
                 f.truncate(len(data) - len(last))
             print("Aviso: a última linha do log estava incompleta e foi descartada")
         print(f"Barrel {self.barrel_id}: log relido, {len(self.pages)} páginas, {len(self.applied)} updates")
-    # ---- Elemento A: multicast fiável ----
+
+    
     def Apply(self, request, context):
-        todo(context, "Apply: dedupe por MsgId, log, atualizar índice, ACK, reencaminhar")
+        """Recebe uma ficha (multicast). As repetidas são detetadas pelo carimbo (MsgId)."""
+        msg_id = (request.id.sender, request.id.seq)
+        with self.lock:
+            if msg_id in self.applied:  # já arquivada: não conta outra vez
+                return pb.ApplyAck(id=request.id, duplicate=True)
+            self._append_log(request)  # 1.º no disco: se morrer agora, não se perde
+            self._apply_to_memory(request)  # 2.º no fichário (também junta ao applied)
+        print(f"Apply: {request.url} ({request.id.sender} #{request.id.seq})")
+        return pb.ApplyAck(id=request.id, duplicate=False)
 
     def Sync(self, request, context):
         todo(context, "Sync: devolver (stream) os updates que o chamador não tem")
