@@ -11,6 +11,7 @@ import googol_pb2 as pb
 import googol_pb2_grpc as pb_grpc
 from common import config
 from common.rpc import todo
+from urllib.parse import urldefrag
 
 
 class GatewayServicer(pb_grpc.GatewayServicer):
@@ -24,8 +25,17 @@ class GatewayServicer(pb_grpc.GatewayServicer):
         # TODO: estado dos Barrels, contador de pesquisas, tempos, Condition para as stats
 
     def Submit(self, request, context):
-        todo(context, "Submit: passar o URL à Queue (com retry)")
+        """Indexar novo URL: limpa-o, valida-o e entrega-o à Fila."""
+        url, _ = urldefrag(request.url.strip())
+        if not url.startswith(("http://", "https://")):
+            return pb.SubmitReply(accepted=False, message="URL inválido (tem de começar por http:// ou https://)")
 
+        reply = self.queue.Put(pb.PutRequest(urls=[url]))
+        if reply.added == 0:
+            return pb.SubmitReply(accepted=True, message=f"{url} já era conhecido")
+        return pb.SubmitReply(accepted=True, message=f"{url} adicionado à fila")
+    
+    
     def Search(self, request, context):
         todo(context, "Search: normalizar, escolher Barrel ACTIVE (round-robin), failover")
 
