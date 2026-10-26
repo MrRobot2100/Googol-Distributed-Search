@@ -30,6 +30,8 @@ class GatewayServicer(pb_grpc.GatewayServicer):
         ]
         self.next = 0                    # de quem é a vez no round-robin
         self.lock = threading.Lock()     # protege self.barrels e self.next
+        # arranca a ronda de verificação numa thread à parte (daemon: morre quando a Gateway fecha)
+        threading.Thread(target=self._health_loop, daemon=True).start()
 
     def _candidates(self):
         """Ordem para os Barrels: primeiro os vivos e ACTIVE, em round-robin;
@@ -57,6 +59,22 @@ class GatewayServicer(pb_grpc.GatewayServicer):
                 with self.lock:
                     b["up"] = False
         return None
+
+    def _health_loop(self):
+        """Corre numa thread à parte: de 2 em 2 s pergunta Info() a cada Barrel e atualiza as fichas."""
+        while True:
+            for b in self.barrels:
+                try:
+                    info = b["stub"].Info(empty_pb2.Empty(), timeout=1)
+                    new = {"up": True, "state": info.state, "pages": info.pages, "words": info.words}
+                except grpc.RpcError:
+                    new = {"up": False}
+                with self.lock:
+                    was_up = b["up"]
+                    b.update(new)
+                if was_up != new["up"]:
+                    print(f"[gateway] Barrel {b['id']} {'voltou' if new['up'] else 'caiu'}")
+            time.sleep(2)
     
     def Submit(self, request, context):
         """Indexar novo URL: limpa-o, valida-o e entrega-o à Fila (com retry)."""
