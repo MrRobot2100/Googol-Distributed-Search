@@ -65,6 +65,10 @@ def run():
             print(f"Falhou {reply.url}: {e}")
             queue.Fail(pb.LeaseRef(lease_id=reply.lease_id))
             continue
+        if "text/html" not in resp.headers.get("Content-Type", ""):  # PDF, imagem...
+            print(f"Ignorei {reply.url} (não é HTML)")
+            queue.Done(pb.LeaseRef(lease_id=reply.lease_id))
+            continue
         print(f"Descarreguei {reply.url} ({len(resp.text)} caracteres)")
         title, excerpt, words, links = parse_page(reply.url, resp.text)
         print(f"  título: {title}")
