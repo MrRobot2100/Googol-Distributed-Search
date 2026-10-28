@@ -9,7 +9,6 @@ Correr (dentro de src/):  python -m barrel --id b1
 import argparse
 import threading
 from concurrent import futures
-from turtle import update
 
 import grpc
 from google.protobuf import empty_pb2
