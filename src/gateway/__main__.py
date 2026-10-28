@@ -15,6 +15,7 @@ from urllib.parse import urldefrag
 import time
 import threading
 from common.text import normalize_words
+from collections import Counter
 
 
 class GatewayServicer(pb_grpc.GatewayServicer):
@@ -30,6 +31,13 @@ class GatewayServicer(pb_grpc.GatewayServicer):
         ]
         self.next = 0                    # de quem é a vez no round-robin
         self.lock = threading.Lock()     # protege self.barrels e self.next
+        
+        # estatísticas (peça 13)
+        self.stats_cond = threading.Condition()   # a "campainha": acorda quem espera por estatísticas novas
+        self.stats_version = 0                    # sobe sempre que alguma estatística muda
+        self.queries = Counter()                  # pesquisa -> nº de vezes
+        self.times = {}                           # barrel_id -> [nº de pesquisas, soma dos tempos em s]
+        
         # arranca a ronda de verificação numa thread à parte (daemon: morre quando a Gateway fecha)
         threading.Thread(target=self._health_loop, daemon=True).start()
 
@@ -70,11 +78,45 @@ class GatewayServicer(pb_grpc.GatewayServicer):
                 except grpc.RpcError:
                     new = {"up": False}
                 with self.lock:
-                    was_up = b["up"]
+                    old = {k: b[k] for k in new}
                     b.update(new)
-                if was_up != new["up"]:
+                if old != new:                     # mudou alguma coisa nesta ficha
+                    with self.stats_cond:
+                        self._stats_changed()
+                if old["up"] != new["up"]:
                     print(f"[gateway] Barrel {b['id']} {'voltou' if new['up'] else 'caiu'}")
             time.sleep(2)
+    
+    def _stats_changed(self):
+        """Algo mudou: sobe a versão e toca a campainha. Quem chama tem de ter o self.stats_cond."""
+        self.stats_version += 1
+        self.stats_cond.notify_all()
+
+    def _record_search(self, query, barrel_id, seconds):
+        """Regista uma pesquisa: conta-a para o top 10 e soma o tempo ao Barrel que respondeu."""
+        with self.stats_cond:
+            self.queries[query] += 1
+            count_total = self.times.setdefault(barrel_id, [0, 0.0])
+            count_total[0] += 1
+            count_total[1] += seconds
+            self._stats_changed()
+
+    def _stats_snapshot(self):
+        """Fotografia das estatísticas no formato do contrato. Quem chama tem de ter o self.stats_cond."""
+        top = [pb.QueryCount(query=q, count=c) for q, c in self.queries.most_common(10)]
+        with self.lock:
+            fichas = [dict(b) for b in self.barrels]
+        barrels = []
+        for b in fichas:
+            count, total = self.times.get(b["id"], (0, 0.0))
+            avg_tenths = (total / count) * 10 if count else 0.0     # segundos -> décimas de segundo
+            barrels.append(pb.BarrelStat(id=b["id"], address=b["address"], up=b["up"], state=b["state"],
+                                         pages=b["pages"], words=b["words"],
+                                         avg_response_tenths=round(avg_tenths, 2), searches=count))
+        return pb.Stats(version=self.stats_version, top_queries=top, barrels=barrels)
+
+
+
     
     def Submit(self, request, context):
         """Indexar novo URL: limpa-o, valida-o e entrega-o à Fila (com retry)."""
@@ -105,19 +147,35 @@ class GatewayServicer(pb_grpc.GatewayServicer):
         if result is None:
             context.abort(grpc.StatusCode.UNAVAILABLE, "Nenhum Barrel disponível, tenta mais tarde")
         reply, barrel_id, seconds = result
-        # TODO (peça 13): registar a pesquisa e o tempo nas estatísticas
+        # "sol lua" e "lua sol" são a mesma pesquisa: ordenamos as palavras para contarem juntas
+        self._record_search(" ".join(sorted(terms)), barrel_id, seconds)        
         return reply
+    
     def Inbound(self, request, context):
-        todo(context, "Inbound: como o Search, mas para backlinks")
-
+        """Páginas que apontam para um URL: pergunta a um Barrel, com failover (como o Search)."""
+        url, _ = urldefrag(request.url.strip())
+        result = self._call_barrel("Inbound", pb.InboundRequest(url=url, page=request.page, page_size=10))
+        if result is None:
+            context.abort(grpc.StatusCode.UNAVAILABLE, "Nenhum Barrel disponível, tenta mais tarde")
+        reply, _, _ = result
+        return reply
+   
     def WatchStats(self, request, context):
-        todo(context, "WatchStats: stream que só emite quando as stats mudam")
-
+        """Stream de estatísticas: envia logo o estado atual e depois só quando algo muda."""
+        seen = -1                                  # ainda não vi nenhuma versão → envia já a atual
+        while context.is_active():                 # enquanto o Cliente estiver ligado
+            with self.stats_cond:
+                changed = self.stats_cond.wait_for(lambda: self.stats_version != seen, timeout=1)
+                if not changed:
+                    continue                       # 1 s sem mudanças: volta a confirmar se o Cliente está lá
+                stats = self._stats_snapshot()
+                seen = stats.version
+            yield stats
 
 def serve():
     cfg = config.load()
     port = config.port_of(cfg["gateway"])
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=32))    
     pb_grpc.add_GatewayServicer_to_server(GatewayServicer(cfg), server)
     server.add_insecure_port(f"0.0.0.0:{port}")
     server.start()
