@@ -35,7 +35,7 @@ class BarrelServicer(pb_grpc.BarrelServicer):
         self.index = {}                 # palavra -> set(url)
         self.inbound = {}               # url -> set(url_origem), também para URLs ainda não indexados
         self.applied = set()            # (sender, seq) dos updates já aplicados
-        self.state = pb.ACTIVE          # TODO (A): SYNCING durante o Sync do arranque, ACTIVE no fim
+        self.state = pb.SYNCING         # passa a ACTIVE no fim do _startup_sync
         DATA_DIR.mkdir(exist_ok=True)
         self.log_path = DATA_DIR / f"{barrel_id}.log"   # ex.: data/b1.log
         with self.lock:
@@ -113,10 +113,53 @@ class BarrelServicer(pb_grpc.BarrelServicer):
             outbox.add(copy)
 
     def Sync(self, request, context):
-        todo(context, "Sync: devolver (stream) os updates que o chamador não tem")
+        # dá as fichas que faltam
+        known = {(m.sender, m.seq) for m in request.known}
+        for update in self._read_log():
+            if (update.id.sender, update.id.seq) not in known:
+                yield update
 
     def Digest(self, request, context):
-        todo(context, "Digest: devolver (stream) os MsgIds já aplicados")
+        # lista as fichas que tenho(muito mais leve)
+        with self.lock:
+            ids = list(self.applied)  # cópia, para não segurar o lock durante o envio
+        for sender, seq in ids:
+            yield pb.MsgId(sender=sender, seq=seq)
+
+    def _read_log(self):
+        # todas as fichas do log
+        with self.lock:  # ninguém escreve no log enquanto o leio
+            data = self.log_path.read_bytes() if self.log_path.exists() else b""  #ir buscar, pq o barrel guarda indices
+        for line in data.split(b"\n"):
+            line = line.strip()
+            if line:
+                yield pb.IndexUpdate.FromString(base64.b64decode(line))  #entrega uma de cada vez
+
+    def _startup_sync(self):
+        # põe-se igual aos colegas
+        for peer_id, outbox in self.peers.items():
+            try:
+                # pull: peço  o que me falta
+                with self.lock:
+                    known = [pb.MsgId(sender=s, seq=q) for s, q in self.applied]
+                pulled = 0
+                for update in outbox.stub.Sync(pb.SyncRequest(requester_id=self.barrel_id, known=known), timeout=30):
+                    update.forwarded = True  #não reencaminhar
+                    self.Apply(update, None)
+                    pulled += 1
+                # push: mando o que só eu tenho (pelo outbox, com retry)
+                peer_has = {(m.sender, m.seq) for m in outbox.stub.Digest(empty_pb2.Empty(), timeout=30)}
+                pushed = 0
+                for update in self._read_log():
+                    if (update.id.sender, update.id.seq) not in peer_has:
+                        update.forwarded = True
+                        outbox.add(update)
+                        pushed += 1
+                print(f"Sync com {peer_id}: recebi {pulled}, enviei {pushed}")
+            except grpc.RpcError as e:
+                print(f"Sync com {peer_id}: indisponível ({e.code().name}), fico com o que tenho")
+        self.state = pb.ACTIVE  # a Gateway já me pode mandar pesquisas
+        print(f"Barrel {self.barrel_id}: ACTIVE")
 
     # ---- Elemento B: pesquisa e estado ----
     def Search(self, request, context):
@@ -164,10 +207,12 @@ def serve():
     cfg = config.load()
     port = config.port_of(config.barrel_address(cfg, args.id))
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
-    pb_grpc.add_BarrelServicer_to_server(BarrelServicer(args.id, cfg), server)
+    servicer = BarrelServicer(args.id, cfg)
+    pb_grpc.add_BarrelServicer_to_server(servicer, server)
     server.add_insecure_port(f"0.0.0.0:{port}")
     server.start()
-    print(f"Barrel {args.id} a correr no porto {port}")
+    print(f"Barrel {args.id} a correr no porto {port} (SYNCING)")
+    servicer._startup_sync()  # depois do start: o colega também pode estar a sincronizar comigo
     server.wait_for_termination()
 
 
