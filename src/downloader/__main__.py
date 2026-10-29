@@ -3,9 +3,7 @@
 Correr (dentro de src/):  python -m downloader      (vários ao mesmo tempo, em terminais diferentes)
 """
 import time
-import threading                
 import uuid
-from collections import deque    
 from urllib.parse import urldefrag, urljoin
 
 import grpc
@@ -15,50 +13,17 @@ from bs4 import BeautifulSoup
 import googol_pb2 as pb
 import googol_pb2_grpc as pb_grpc
 from common import config
+from common.outbox import Outbox
 from common.text import normalize_words
 
 # Sem User-Agent a Wikipédia responde 403 
 HEADERS = {"User-Agent": "GoogolBot/0.1 (projeto SD FCTUC)"}
 FETCH_TIMEOUT = 10
-RETRY_MIN = 0.5  # 1.ª espera antes de reenviar
-RETRY_MAX = 5    # espera máxima entre reenvios
-
-class Outbox:
-    """Fichas por confirmar para UM Barrel. Uma thread reenvia-as até receber o ACK (Validade, t08)."""
-
-    def __init__(self, barrel_id, stub):
-        self.barrel_id = barrel_id
-        self.stub = stub
-        self.pending = deque()
-        self.lock = threading.Lock()
-        threading.Thread(target=self._resend_loop, daemon=True).start()
-
-    def add(self, update):
-        with self.lock:
-            self.pending.append(update)
-
-    def _resend_loop(self):
-        delay = RETRY_MIN
-        while True:
-            with self.lock:
-                update = self.pending[0] if self.pending else None  # espreita a 1.ª, sem a tirar
-            if update is None:  # nada por entregar
-                time.sleep(RETRY_MIN)
-                continue
-            try:
-                self.stub.Apply(update, timeout=5)
-                with self.lock:
-                    self.pending.popleft()  # recibo recebido: sai da pasta
-                print(f"  outbox {self.barrel_id}: entregue #{update.id.seq}")
-                delay = RETRY_MIN
-            except grpc.RpcError:
-                time.sleep(delay)
-                delay = min(delay * 2, RETRY_MAX)  # 0,5 → 1 → 2 → 4 → 5 → 5...
 
 
-
+# ---- Elemento A: Downloader ----
 def parse_page(url, html):
-    """HTML -> (título, citação, palavras, links absolutos)."""
+    # lê a página
     soup = BeautifulSoup(html, "html.parser")
     title = soup.title.get_text(strip=True) if soup.title else url
     for tag in soup(["script", "style"]):  # é código, não texto da página
@@ -81,6 +46,7 @@ def parse_page(url, html):
 
 
 def run():
+    # ciclo do Downloader
     cfg = config.load()
     my_id = f"dl-{uuid.uuid4().hex[:8]}"  # novo em cada arranque
     seq = 0  # nº da última ficha deste Downloader

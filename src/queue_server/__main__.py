@@ -20,8 +20,11 @@ MAX_ATTEMPTS = 3    # max tentativas de cada url
 SWEEP_SECONDS = 5   # varredor passa a cada 5 sec
 
 
+# ---- Elemento A: URL Queue ----
 class UrlQueueServicer(pb_grpc.UrlQueueServicer):
+    # quadro de tarefas
     def __init__(self):
+        # estado da fila
         self.pending = deque()        # URLs esperam pelo downloader
         self.seen = set()             # todos os URLs que já entraram
         self.leases = {}              # lease_id -> (url, deadline) emprestados
@@ -29,6 +32,7 @@ class UrlQueueServicer(pb_grpc.UrlQueueServicer):
         self.lock = threading.Lock()
 
     def Put(self, request, context):
+        # junta URLs novos
         added = 0
         with self.lock:  # garante que apenas uma thread entra de cada vez
             for url in request.urls:
@@ -41,6 +45,7 @@ class UrlQueueServicer(pb_grpc.UrlQueueServicer):
         return pb.PutReply(added=added)
 
     def Take(self, request, context):
+        # entrega um URL
         with self.lock:
             if not self.pending:
                 return pb.TakeReply()  # fila vazia: url ""
@@ -52,6 +57,7 @@ class UrlQueueServicer(pb_grpc.UrlQueueServicer):
         return pb.TakeReply(url=url, lease_id=lease_id)
 
     def Done(self, request, context):
+        # tarefa feita
         with self.lock:
             lease = self.leases.pop(request.lease_id, None)  # procura a senha e risca-a
             if lease is not None:
@@ -59,6 +65,7 @@ class UrlQueueServicer(pb_grpc.UrlQueueServicer):
         return empty_pb2.Empty()
 
     def Fail(self, request, context):
+        # tarefa falhou
         with self.lock:
             lease = self.leases.pop(request.lease_id, None)
             if lease is None:  # se já foi tratado
@@ -75,6 +82,7 @@ class UrlQueueServicer(pb_grpc.UrlQueueServicer):
         return empty_pb2.Empty()
 
     def sweep_expired(self):
+        # recupera leases expirados
         while True:  # a cada 5 segundos passa o varredor
             time.sleep(SWEEP_SECONDS)
             now = time.monotonic()
@@ -88,6 +96,7 @@ class UrlQueueServicer(pb_grpc.UrlQueueServicer):
 
 
 def serve():
+    # arranca a Queue
     cfg = config.load()
     port = config.port_of(cfg["queue"])
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))

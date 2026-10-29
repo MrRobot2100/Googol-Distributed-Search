@@ -16,6 +16,7 @@ from google.protobuf import empty_pb2
 import googol_pb2 as pb
 import googol_pb2_grpc as pb_grpc
 from common import config
+from common.outbox import Outbox
 from common.rpc import todo
 
 import base64
@@ -39,6 +40,11 @@ class BarrelServicer(pb_grpc.BarrelServicer):
         self.log_path = DATA_DIR / f"{barrel_id}.log"   # ex.: data/b1.log
         with self.lock:
             self._replay_log()
+        # uma pasta "por entregar" para cada colega (os outros Barrels do config.json)
+        self.peers = {
+            b["id"]: Outbox(b["id"], pb_grpc.BarrelStub(grpc.insecure_channel(b["address"])))
+            for b in cfg["barrels"] if b["id"] != barrel_id
+        }
 
         
     
@@ -84,8 +90,9 @@ class BarrelServicer(pb_grpc.BarrelServicer):
         print(f"Barrel {self.barrel_id}: log relido, {len(self.pages)} páginas, {len(self.applied)} updates")
 
     
+    # ---- Elemento A: multicast fiável (Apply, reencaminhamento, Sync, Digest) ----
     def Apply(self, request, context):
-        """Recebe uma ficha (multicast). As repetidas são detetadas pelo carimbo (MsgId)."""
+        # recebe uma ficha
         msg_id = (request.id.sender, request.id.seq)
         with self.lock:
             if msg_id in self.applied:  # já arquivada: não conta outra vez
@@ -93,7 +100,17 @@ class BarrelServicer(pb_grpc.BarrelServicer):
             self._append_log(request)  # 1.º no disco: se morrer agora, não se perde
             self._apply_to_memory(request)  # 2.º no fichário (também junta ao applied)
         print(f"Apply: {request.url} ({request.id.sender} #{request.id.seq})")
+        if not request.forwarded:  # 1.ª vez que a vejo e veio do Downloader: passa uma cópia aos colegas
+            self._forward(request)
         return pb.ApplyAck(id=request.id, duplicate=False)
+
+    def _forward(self, update):
+        # envia cópia aos colegas
+        copy = pb.IndexUpdate()
+        copy.CopyFrom(update)
+        copy.forwarded = True  # quem a recebe não a volta a reencaminhar
+        for outbox in self.peers.values():
+            outbox.add(copy)
 
     def Sync(self, request, context):
         todo(context, "Sync: devolver (stream) os updates que o chamador não tem")
