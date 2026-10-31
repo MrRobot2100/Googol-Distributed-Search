@@ -27,6 +27,8 @@ pip install -r requirements.txt
 - Se o `Activate.ps1` der "running scripts is disabled": `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (uma vez).
 - O `gen-proto.bat` gera `src/googol_pb2.py` e `src/googol_pb2_grpc.py` a partir do `.proto`.
   Voltar a corrê-lo sempre que o `googol.proto` mudar. (Em Linux/macOS: `./gen-proto.sh`.)
+- Em Linux/macOS: `python3 -m venv .venv`, `source .venv/bin/activate`, `pip install -r requirements.txt` e `sh gen-proto.sh`.
+- O ZIP da entrega já inclui `src/googol_pb2*.py`; correr o gerador outra vez não faz mal.
 
 ## Correr (com os scripts)
 

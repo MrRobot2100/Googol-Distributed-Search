@@ -50,7 +50,7 @@ As estruturas do índice são conjuntos, por isso aplicar duas vezes a mesma pá
 - Não garantimos ordem entre fichas, nem é necessária, porque as atualizações são comutativas (uniões de conjuntos).
 - Para acrescentar um Barrel é preciso atualizá-lo no `config.json` e reiniciar a Gateway e os Downloaders.
 
-**Fila.** Cada `Take` cria um lease de 60 s. Um varredor (de 5 em 5 s) devolve à fila os leases expirados, até 3 tentativas por URL. O conjunto `seen` torna o `Put` idempotente. O estado grava-se em `data/queue.json` de 5 em 5 s e ao terminar, com escrita atómica (ficheiro temporário + `os.replace`), e os URLs emprestados voltam à fila.
+**Fila.** Cada `Take` cria um lease de 60 s. Um varredor (de 5 em 5 s) devolve à fila os leases expirados, até 3 tentativas por URL. O conjunto `seen` torna o `Put` idempotente. O estado grava-se em `data/queue.json` de 5 em 5 s e ao terminar, com escrita atómica (ficheiro temporário + `os.replace`), e os URLs emprestados voltam à fila. Os Downloaders toleram a Fila em baixo: repetem o `Take` de 2 em 2 s e, se o `Put`, `Done` ou `Fail` falharem, deixam o lease expirar.
 
 ## 3. Componente RPC e failover
 
