@@ -1,34 +1,21 @@
 # Googol · Motor de pesquisa distribuído (SD 2026/27, Meta 1)
 
-Python + gRPC. O desenho completo está em [`docs/DESIGN.md`](docs/DESIGN.md) e o contrato entre
-componentes em [`protos/googol.proto`](protos/googol.proto).
+Python + gRPC. Relatório em [`docs/RELATORIO.md`](docs/RELATORIO.md), desenho em [`docs/DESIGN.md`](docs/DESIGN.md)
+e contrato entre componentes em [`protos/googol.proto`](protos/googol.proto).
 
-Entrega da Meta 1: **31 out, 20h00** (InforEstudante).
+Grupo: José Pedro (Elemento A) e Francisco Bernardo (Elemento B).
 
-## Estrutura
+## Requisitos
 
-```
-googol/
-├── config.json          endereços e portos de todos os processos
-├── protos/googol.proto  contrato gRPC (só se muda por acordo dos dois)
-├── docs/DESIGN.md       desenho e decisões
-├── gen-proto.bat / .sh  gera src/googol_pb2*.py a partir do .proto
-├── data/                ficheiros de persistência (não vão para o git)
-└── src/
-    ├── common/          config, normalização de texto, ajudas gRPC
-    ├── queue_server/    URL Queue            (Elemento A)
-    ├── downloader/      Downloader           (Elemento A)
-    ├── barrel/          Index Storage Barrel (A: multicast · B: pesquisa)
-    ├── gateway/         Gateway              (Elemento B)
-    └── client/          Client               (Elemento B)
-```
-
-Cada componente é uma pasta com um `__main__.py` (o ponto de entrada). Quando um ficheiro
-crescer, partam-no em mais módulos dentro da mesma pasta (ex.: `barrel/index.py`, `barrel/multicast.py`).
+- Windows com PowerShell (os scripts `.bat` são para Windows; em Linux/macOS usar os comandos da secção "Correr à mão").
+- Python 3.12 ou 3.13.
+- Portos livres: 50050 (Fila), 50051 (Gateway), 50052 e 50053 (Barrels). Se um processo não arrancar com
+  `Failed to bind ... Permission denied`, o Windows pode ter o porto reservado: ver
+  `netsh interface ipv4 show excludedportrange protocol=tcp` e mudar o porto no `config.json`.
 
 ## Instalar (uma vez)
 
-No terminal do VS Code (PowerShell), na raiz do repositório:
+Na raiz do repositório (a pasta que tem este README):
 
 ```
 python -m venv .venv
@@ -38,11 +25,25 @@ pip install -r requirements.txt
 ```
 
 - Se o `Activate.ps1` der "running scripts is disabled": `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (uma vez).
-- Volta a correr o `gen-proto.bat` **sempre que o `googol.proto` mudar** (por exemplo, depois de um Pull).
+- O `gen-proto.bat` gera `src/googol_pb2.py` e `src/googol_pb2_grpc.py` a partir do `.proto`.
+  Voltar a corrê-lo sempre que o `googol.proto` mudar. (Em Linux/macOS: `./gen-proto.sh`.)
 
-## Correr
+## Correr (com os scripts)
 
-Cada processo num terminal próprio, todos com o `.venv` ativo e **dentro da pasta `src`**:
+Na raiz do repositório:
+
+```
+arrancar.bat                       # abre uma janela para cada: fila, b1, b2, gateway, downloader, cliente
+arrancar.bat fila b1 gateway       # só os componentes indicados
+limpar.bat                         # apaga os índices dos Barrels e a Fila (parar tudo antes)
+```
+
+Nomes aceites pelo `arrancar.bat`: `fila`, `b1`, `b2`, `b3`, `gateway`, `downloader`, `cliente`.
+Para parar um componente, fechar a janela dele ou carregar `Ctrl+C` nela.
+
+## Correr à mão
+
+Cada processo num terminal próprio, todos com a `.venv` ativa e **dentro da pasta `src`**:
 
 ```
 cd src
@@ -54,37 +55,70 @@ python -m downloader        # pode haver vários
 python -m client
 ```
 
-Para correr em 2 PCs, mudem os `localhost` do `config.json` para os IPs certos.
+Ordem recomendada: Fila, Barrels, Gateway, Downloader(s), Cliente.
 
-## Como trabalhamos
+## Usar
 
-### Divisão de tarefas
+No Cliente:
 
-Segue a 1.ª opção do enunciado (§5.3): um elemento fica com os Downloaders e o multicast fiável,
-o outro com a Gateway e a componente RPC dos Barrels.
+1. **Indexar URL**: por exemplo `https://pt.wikipedia.org/wiki/Coimbra`. O Downloader começa a percorrer a página e os links.
+2. **Pesquisar**: mostra 10 resultados de cada vez, ordenados pelo número de ligações recebidas; `s` (seguinte) e `a` (anterior).
+3. **Ver páginas que apontam para um URL**.
+4. **Estatísticas ao vivo**: top 10 de pesquisas, Barrels ativos com o tamanho do índice e o tempo médio de resposta (décimas de segundo). Só atualizam quando algo muda; `Ctrl+C` volta ao menu.
 
-| | **Elemento A: Ze Pedro** | **Elemento B: Francisco Bernardo** |
+Os dados ficam em `data/`: `b1.log` e `b2.log` (índice de cada Barrel) e `queue.json` (Fila).
+
+## Correr em 2 PCs
+
+1. Os dois PCs na mesma rede (de preferência o hotspot de um telemóvel; a rede da universidade pode bloquear ligações entre portáteis).
+2. Ver o IP de cada PC com `ipconfig` (linha "IPv4 Address").
+3. Criar um `config.2pcs.json`, igual nos dois PCs, com os IPs reais no lugar de `localhost`, por exemplo:
+   ```json
+   { "queue": "192.168.1.10:50050", "gateway": "192.168.1.10:50051",
+     "barrels": [ {"id": "b1", "address": "192.168.1.10:50052"},
+                  {"id": "b2", "address": "192.168.1.20:50053"} ] }
+   ```
+4. Em cada PC, antes de arrancar: `set GOOGOL_CONFIG=%CD%\config.2pcs.json` (cmd) ou
+   `$env:GOOGOL_CONFIG = "$PWD\config.2pcs.json"` (PowerShell), e arrancar só os componentes desse PC,
+   por exemplo `arrancar.bat fila b1 gateway cliente` num e `arrancar.bat b2 downloader cliente` no outro.
+5. Na primeira vez, permitir o acesso do Python à rede quando a Firewall do Windows perguntar.
+
+## Acrescentar um Barrel (b3)
+
+Acrescentar `{"id": "b3", "address": "localhost:50054"}` à lista `barrels` do `config.json`, arrancar
+`arrancar.bat b3` e reiniciar a Gateway e os Downloaders. O b3 sincroniza-se com os outros (fica
+`SYNCING` até acabar, e só depois recebe pesquisas).
+
+## Estrutura
+
+```
+googol/
+├── config.json          endereços e portos de todos os processos
+├── protos/googol.proto  contrato gRPC
+├── docs/                relatório e desenho
+├── gen-proto.bat / .sh  gera src/googol_pb2*.py a partir do .proto
+├── arrancar.bat         arranca componentes em janelas separadas
+├── limpar.bat           apaga os dados (índices e Fila)
+├── data/                persistência (não vai para o git)
+└── src/
+    ├── common/          config, normalização de texto, outbox com retry
+    ├── queue_server/    URL Queue            (Elemento A)
+    ├── downloader/      Downloader           (Elemento A)
+    ├── barrel/          Index Storage Barrel (A: multicast · B: índice, log e pesquisa)
+    ├── gateway/         Gateway              (Elemento B)
+    └── client/          Client               (Elemento B)
+```
+
+## Divisão de tarefas
+
+Segue a 1.ª opção do enunciado (§5.3).
+
+| | **Elemento A: José Pedro** | **Elemento B: Francisco Bernardo** |
 |---|---|---|
-| Pastas | `queue_server/`, `downloader/`, `common/text.py` | `gateway/`, `client/` |
+| Pastas | `queue_server/`, `downloader/`, `common/text.py`, `common/outbox.py` | `gateway/`, `client/` |
 | URL Queue | `Put`, `Take`, `Done`, `Fail`, leases, varredor, persistência | — |
-| Downloader | ciclo com a Queue, fetch, parse (título, citação, palavras, links), outbox + retry | — |
-| `barrel/` | `Apply` (dedupe por MsgId), reencaminhamento, `Sync`, `Digest` (multicast fiável, DESIGN §5) | `Search`, `Inbound`, `Info`, persistência (log) |
-| Gateway | — | `Submit`, `Search`/`Inbound` com failover, tempos por Barrel, `WatchStats` |
-| Client | — | menu, paginação 10 em 10, retry, estatísticas ao vivo |
+| Downloader | ciclo com a Queue, fetch, parse, outbox com retry | — |
+| `barrel/` | `Apply` (dedupe por MsgId), reencaminhamento, `Sync`, `Digest` | estruturas, log em disco, `Search`, `Inbound`, `Info` |
+| Gateway | — | `Submit` com retry, round-robin, failover, verificação periódica, estatísticas, `WatchStats` |
+| Client | — | menu, paginação, retry, estatísticas ao vivo |
 | Partilhado | `googol.proto`, testes, relatório, README | idem |
-
-`common/` é partilhado: avisar o outro antes de mudar.
-
-Regras:
-
-1. **Pull antes de começar** a trabalhar.
-2. **Commits pequenos**, e só de código que corre. Mensagem a dizer o que mudou (ex.: `queue: Take com leases`).
-3. **Push no fim de cada sessão**, para o outro ver.
-4. O **`googol.proto` é o contrato**: só se altera depois de falarem os dois. Depois de mudar, os dois correm `gen-proto.bat`.
-5. No `barrel/`, cada um mexe nos seus métodos. Se precisarem de mexer na mesma parte, combinem primeiro.
-6. Os dois têm de saber explicar **todo** o código na defesa, por isso mostrem um ao outro o que fizeram.
-
-## Estado
-
-Todos os processos arrancam, mas os métodos respondem `UNIMPLEMENTED` (marcados com `TODO` e
-a secção do DESIGN correspondente). A ordem de implementação está em `docs/DESIGN.md` §11.

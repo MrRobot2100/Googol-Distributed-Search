@@ -1,5 +1,6 @@
-grpcio
-grpcio-tools
-requests
-beautifulsoup4
-psutil
+grpcio==1.84.0
+grpcio-tools==1.84.0
+protobuf==7.36.2
+requests==2.34.2
+beautifulsoup4==4.15.0
+psutil==7.2.2
