@@ -45,6 +45,16 @@ def parse_page(url, html):
     return title, excerpt[:200], words, sorted(links)
 
 
+def tell_queue(call, request):
+    # avisa a Queue; se ela estiver em baixo, não rebenta: o lease expira e o URL volta à fila sozinho
+    try:
+        call(request, timeout=5)
+        return True
+    except grpc.RpcError as e:
+        print(f"Queue indisponível ({e.code().name}); o lease expira e o URL volta à fila")
+        return False
+
+
 def run():
     # ciclo do Downloader
     cfg = config.load()
@@ -58,7 +68,12 @@ def run():
     outboxes = {bid: Outbox(bid, stub) for bid, stub in barrels.items()}  # uma pasta por Barrel
     print(f"Downloader {my_id} a arrancar")
     while True:
-        reply = queue.Take(pb.TakeRequest(downloader_id=my_id))  # pede tarefa à queue
+        try:
+            reply = queue.Take(pb.TakeRequest(downloader_id=my_id), timeout=5)  # pede tarefa à queue
+        except grpc.RpcError as e:  # Queue em baixo: espera e volta a pedir, em vez de rebentar
+            print(f"Queue indisponível ({e.code().name}); nova tentativa em 2 s")
+            time.sleep(2)
+            continue
         if not reply.url:  # fila vazia: espera 1 s e volta a pedir
             time.sleep(1)
             continue
@@ -67,11 +82,11 @@ def run():
             resp.raise_for_status()  # 404, 500... também conta como erro
         except requests.RequestException as e:
             print(f"Falhou {reply.url}: {e}")
-            queue.Fail(pb.LeaseRef(lease_id=reply.lease_id))
+            tell_queue(queue.Fail, pb.LeaseRef(lease_id=reply.lease_id))
             continue
         if "text/html" not in resp.headers.get("Content-Type", ""):  # PDF, imagem...
             print(f"Ignorei {reply.url} (não é HTML)")
-            queue.Done(pb.LeaseRef(lease_id=reply.lease_id))
+            tell_queue(queue.Done, pb.LeaseRef(lease_id=reply.lease_id))
             continue
         print(f"Descarreguei {reply.url} ({len(resp.text)} caracteres)")
         title, excerpt, words, links = parse_page(reply.url, resp.text)
@@ -97,10 +112,11 @@ def run():
                 print(f"  {barrel_id}: falhou ({e.code().name}), fica no outbox")
                 outboxes[barrel_id].add(update)
         if acked == 0:  # nenhum Barrel a guardou: a página volta à fila
-            queue.Fail(pb.LeaseRef(lease_id=reply.lease_id))
+            tell_queue(queue.Fail, pb.LeaseRef(lease_id=reply.lease_id))
             continue
-        queue.Put(pb.PutRequest(urls=links))  # manda links para a queue (lá, através do seen, serão identificados os novos)
-        queue.Done(pb.LeaseRef(lease_id=reply.lease_id))  # tarefa feita
+        # manda links para a queue (lá, através do seen, serão identificados os novos) e só depois confirma
+        if tell_queue(queue.Put, pb.PutRequest(urls=links)):
+            tell_queue(queue.Done, pb.LeaseRef(lease_id=reply.lease_id))  # tarefa feita
 
 
 if __name__ == "__main__":

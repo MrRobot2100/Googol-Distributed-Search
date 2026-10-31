@@ -91,24 +91,28 @@ Seguimos a 1.ª opção do enunciado (§5.3).
 
 ## 5. Testes
 
+Testes feitos com todos os processos a correr (Fila, 2 Barrels, Gateway, Downloaders e Cliente), provocando as falhas indicadas.
+
 | # | Descrição | Resultado |
 |---|---|---|
-| 1 | `Submit` de um URL novo → "adicionado"; repetido (outra forma) → "já era conhecido"; texto inválido → recusado | |
-| 2 | Um Downloader indexa uma página e os dois Barrels dão ACK | |
-| 3 | Pesquisa com 2 termos devolve só páginas com ambos, ordenadas por ligações recebidas | |
-| 4 | Paginação de 10 em 10 (seguinte/anterior) sem repetidos | |
-| 5 | `Inbound` lista as páginas que apontam para um URL | |
-| 6 | Round-robin: pesquisas seguidas alternam entre b1 e b2 | |
-| 7 | Failover: com o b1 desligado, as pesquisas são respondidas pelo b2 sem erro no Cliente | |
-| 8 | O b1 volta: a Gateway deteta-o (≤ 2 s) e volta a usá-lo | |
-| 9 | Barrel reiniciado relê o log e mantém o mesmo número de páginas | |
-| 10 | `Sync`: b2 desligado enquanto se indexa; ao voltar fica com as mesmas páginas que o b1 | |
-| 11 | Outbox: fichas para um Barrel em baixo são entregues quando ele volta | |
-| 12 | Reencaminhamento: uma ficha aplicada só num Barrel chega ao outro | |
-| 13 | Lease: Downloader terminado a meio → o URL volta à Fila e é reprocessado | |
-| 14 | Fila reiniciada retoma `pending` e `seen` de `data/queue.json` | |
-| 15 | Fila em baixo no `Submit` → 3 tentativas e depois `UNAVAILABLE` | |
-| 16 | Gateway reiniciada a meio de uma pesquisa → o Cliente repete e conclui | |
-| 17 | Estatísticas ao vivo: só atualizam quando algo muda (top 10, Barrels, tempos) | |
-| 18 | 3 Downloaders em paralelo sem URLs processados duas vezes | |
-| 19 | Sistema distribuído por 2 PCs (Barrels em PCs diferentes) | |
+| 1 | `Submit` de um URL novo → "adicionado"; repetido (outra forma) → "já era conhecido"; texto inválido → recusado | ✔ |
+| 2 | Um Downloader indexa uma página e os dois Barrels dão ACK | ✔ |
+| 3 | Pesquisa com 2 termos devolve só páginas com ambos, ordenadas por ligações recebidas | ✔ |
+| 4 | Paginação de 10 em 10 (seguinte/anterior) sem repetidos | ✔ |
+| 5 | `Inbound` lista as páginas que apontam para um URL | ✔ |
+| 6 | Round-robin: pesquisas seguidas alternam entre b1 e b2 | ✔ |
+| 7 | Failover: com o b1 desligado, as pesquisas são respondidas pelo b2 sem erro no Cliente | ✔ |
+| 8 | O b1 volta: a Gateway deteta-o (≤ 2 s) e volta a usá-lo | ✔ |
+| 9 | Barrel reiniciado relê o log e mantém o mesmo número de páginas | ✔ |
+| 10 | `Sync`: b2 desligado enquanto se indexa; ao voltar fica com as mesmas páginas que o b1 | ✔ |
+| 11 | Outbox: fichas para um Barrel em baixo são entregues quando ele volta | ✔ |
+| 12 | Reencaminhamento: uma ficha aplicada só num Barrel chega ao outro | ✔ |
+| 13 | Lease: Downloader terminado a meio → o URL volta à Fila e é reprocessado | ✔ |
+| 14 | Fila reiniciada retoma `pending` e `seen` de `data/queue.json` | ✔ |
+| 15 | Fila em baixo no `Submit` → 3 tentativas e depois `UNAVAILABLE` | ✔ |
+| 16 | Gateway reiniciada a meio de uma pesquisa → o Cliente repete e conclui | ✔ |
+| 17 | Estatísticas ao vivo: só atualizam quando algo muda (top 10, Barrels, tempos) | ✔ |
+| 18 | 3 Downloaders em paralelo sem URLs processados duas vezes | ✔ |
+| 19 | Fila desligada e religada com Downloaders a correr → os Downloaders esperam e retomam | ✔ |
+| 20 | Barrel novo (b3) acrescentado ao config sincroniza e fica com as mesmas páginas | ✔ |
+| 21 | Sistema distribuído por 2 PCs (Barrels em PCs diferentes) | Por ensaiar (antes da defesa) |
