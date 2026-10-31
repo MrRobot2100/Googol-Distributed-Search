@@ -14,7 +14,7 @@ O Googol é um motor de pesquisa distribuído em **Python + gRPC**. O contrato e
 | `downloader` (N) | — | Crawlers em paralelo |
 | `client` | — | Interface de consola; fala só com a Gateway |
 
-**Organização do código.** Cada componente é uma pasta em `src/` com um `__main__.py`. Em `src/common/` ficam o código partilhado: `config.py` (lê o `config.json`, ou outro ficheiro indicado em `GOOGOL_CONFIG`, útil para correr em 2 PCs), `text.py` (normalização de palavras, usada pelo Downloader **e** pela Gateway), `outbox.py` (reenvio com retry, usado pelo Downloader e pelos Barrels) e `rpc.py`. Os dados persistentes ficam em `data/`.
+**Organização do código.** Cada componente é uma pasta em `src/` com um `__main__.py`. Em `src/common/` fica o código partilhado: `config.py` (lê o `config.json`, ou outro ficheiro indicado em `GOOGOL_CONFIG`, útil para correr em 2 PCs), `text.py` (normalização de palavras, usada pelo Downloader **e** pela Gateway), `outbox.py` (reenvio com retry, usado pelo Downloader e pelos Barrels) e `rpc.py`. Os dados persistentes ficam em `data/`.
 
 **Fluxos principais.**
 - *Indexação:* Cliente → Gateway (`Submit`) → Fila (`Put`). Cada Downloader faz `Take` à Fila, descarrega e analisa a página, e envia uma ficha (`IndexUpdate`) a cada Barrel com `Apply`. Depois envia os links à Fila (`Put`) e confirma (`Done`).
