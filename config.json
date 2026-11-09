@@ -1,8 +1,8 @@
 {
-  "queue":   "localhost:50050",
-  "gateway": "localhost:50051",
+  "queue":   "localhost:40050",
+  "gateway": "localhost:40051",
   "barrels": [
-    {"id": "b1", "address": "localhost:50052"},
-    {"id": "b2", "address": "localhost:50053"}
+    {"id": "b1", "address": "localhost:40052"},
+    {"id": "b2", "address": "localhost:40053"}
   ]
 }
