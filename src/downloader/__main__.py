@@ -39,7 +39,10 @@ def parse_page(url, html):
 
     links = set()  # evita o mesmo link 2 vezes na mesma página
     for a in soup.find_all("a", href=True):
-        link, _ = urldefrag(urljoin(url, a["href"]))  # junta a parte inicial aos links encontrados (https...), tira o #
+        try:
+            link, _ = urldefrag(urljoin(url, a["href"]))  # junta a parte inicial aos links encontrados (https...), tira o #
+        except ValueError:  # link mal formado (ex.: "http://[x"): ignora só este link
+            continue
         if link.startswith(("http://", "https://")):  # apenas links web (sem javascript e mailto)
             links.add(link)
     return title, excerpt[:200], words, sorted(links)
