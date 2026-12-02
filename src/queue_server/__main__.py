@@ -41,11 +41,20 @@ class UrlQueueServicer(pb_grpc.UrlQueueServicer):
         # junta URLs novos
         added = 0
         with self.lock:  # garante que apenas uma thread entra de cada vez
-            for url in request.urls:
+            # com priority percorre ao contrário: os appendleft mantêm a ordem pedida
+            urls = reversed(request.urls) if request.priority else request.urls
+            for url in urls:
                 if url not in self.seen:  # garante que nunca foi visto antes
                     self.seen.add(url)
-                    self.pending.append(url)
+                    if request.priority:   # pedido do utilizador: vai para a frente
+                        self.pending.appendleft(url)
+                    else:                  # link descoberto: vai para o fim
+                        self.pending.append(url)
                     added += 1
+                elif request.priority and url in self.pending:
+                    # já estava à espera lá atrás: passa para a frente
+                    self.pending.remove(url)
+                    self.pending.appendleft(url)
             waiting = len(self.pending)
         print(f"Put: +{added} novos, {waiting} na fila")
         return pb.PutReply(added=added)

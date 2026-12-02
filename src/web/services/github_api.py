@@ -27,16 +27,38 @@ def authorize_url(state):
 
 
 def exchange_code(code):
-    # troca code por token
-    # TODO: requests.post(TOKEN_URL, data={client_id, client_secret, code, redirect_uri},
-    #                     headers={"Accept": "application/json"}) -> devolver access_token
-    raise NotImplementedError
+    # troca code por token: pedido servidor-a-servidor, por isso o client_secret nunca passa pelo browser
+    s = config.load_secrets()
+    r = requests.post(
+        TOKEN_URL,
+        data={
+            "client_id": s["github_client_id"],
+            "client_secret": s["github_client_secret"],
+            "code": code,
+            "redirect_uri": s["github_redirect_uri"],
+        },
+        headers={"Accept": "application/json"},  # sem isto o GitHub responde em form-urlencoded
+        timeout=10,
+    )
+    r.raise_for_status()
+    body = r.json()
+    if "access_token" not in body:
+        # ex.: bad_verification_code (code usado/expirado) ou incorrect_client_credentials
+        raise RuntimeError(body.get("error_description") or body.get("error", "sem access_token"))
+    return body["access_token"]
 
 
 def search_code(token, query, n=5):
     # URLs de n ficheiros
-    # TODO: requests.get(SEARCH_CODE_URL, params={"q": query, "per_page": n},
-    #                    headers={"Authorization": f"Bearer {token}",
-    #                             "Accept": "application/vnd.github+json"})
-    #       -> lista com o "html_url" de cada item
-    raise NotImplementedError
+    r = requests.get(
+        SEARCH_CODE_URL,
+        params={"q": query, "per_page": n},
+        headers={
+            "Authorization": f"Bearer {token}",          # token do utilizador (OAuth)
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+        timeout=15,
+    )
+    r.raise_for_status()   # 401: token inválido/revogado; 403/429: limite de pedidos; 422: query inválida
+    return [item["html_url"] for item in r.json().get("items", [])[:n]]

@@ -11,6 +11,12 @@
 <section id="ia" data-q="{{ q }}" data-page="{{ page }}"><em>A pedir análise à IA...</em></section>
 
 <!-- Elemento A: indexar 5 ficheiros do GitHub com estes termos -->
+{% if gh_msg %}
+<section class="github">
+  <p><strong>GitHub:</strong> {{ gh_msg }}</p>
+  {% if gh_urls %}<ul>{% for u in gh_urls %}<li><a href="{{ u }}">{{ u }}</a></li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}
 <form action="/github/index" method="post">
   <input type="hidden" name="q" value="{{ q }}">
   <button>Indexar 5 ficheiros do GitHub com "{{ q }}"</button>

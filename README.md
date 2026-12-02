@@ -136,6 +136,11 @@ Instalar as dependências novas (uma vez): `pip install -r requirements.txt`.
 2. Arrancar a Meta 1 (fila, barrels, gateway, downloader) e depois `arrancar.bat web` (ou `cd src; python -m web`).
 3. Abrir http://localhost:8000.
 
+Prioridade na Fila: os URLs pedidos por um utilizador (Gateway `Submit`: "Indexar URL" na Web/Cliente e os 5
+ficheiros do GitHub) entram **à frente** na Fila (`PutRequest.priority`); os links descobertos pelos Downloaders
+entram no fim. Assim um URL indexado fica pesquisável em segundos mesmo com milhares de URLs pendentes.
+Como o `googol.proto` mudou, correr outra vez `.\gen-proto.bat` depois do `git pull`.
+
 Organização (MVC) em `src/web/`: `controllers/` (rotas HTTP e WebSocket), `services/` (Gateway por gRPC e APIs REST),
 `templates/` (páginas Jinja2), `static/` (CSS e JavaScript). Elemento A: `github.py`, `ai.py`, `github_api.py`,
 `ai_api.py`, `ai.js`. Elemento B: `pages.py`, `stats_ws.py`, `stats.js` e templates.

@@ -127,7 +127,8 @@ class GatewayServicer(pb_grpc.GatewayServicer):
         delay = 0.5
         for attempt in range(1, 4):                 # tentativas 1, 2 e 3
             try:
-                reply = self.queue.Put(pb.PutRequest(urls=[url]), timeout=3)
+                # priority: o URL do utilizador passa à frente dos links descobertos
+                reply = self.queue.Put(pb.PutRequest(urls=[url], priority=True), timeout=3)
                 if reply.added == 0:
                     return pb.SubmitReply(accepted=True, message=f"{url} já era conhecido")
                 return pb.SubmitReply(accepted=True, message=f"{url} adicionado à fila")

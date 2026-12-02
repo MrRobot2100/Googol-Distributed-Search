@@ -23,7 +23,9 @@ service UrlQueue {
   rpc Fail (LeaseRef)    returns (google.protobuf.Empty);  // falhou: volta a fila (max tentativas)
 }
 
-message PutRequest { repeated string urls = 1; }
+// priority = true: URLs pedidos por um utilizador (via Gateway) passam a frente dos
+// links descobertos pelos Downloaders (Meta 2: indexar e pesquisar logo a seguir)
+message PutRequest { repeated string urls = 1; bool priority = 2; }
 message PutReply   { uint32 added = 1; }
 message TakeRequest { string downloader_id = 1; }
 message TakeReply   { string url = 1; string lease_id = 2; }
