@@ -7,13 +7,28 @@
 
 {% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
 
-<!-- Elemento A: análise com IA (preenchida por ai.js) -->
-<section id="ia" data-q="{{ q }}" data-page="{{ page }}"><em>A pedir análise à IA...</em></section>
+<!-- Elemento A: análise com IA (preenchida por ai.js, com as citações desta página) -->
+<section id="ia" data-q="{{ q }}"
+         data-citacoes='{{ (reply.results | map(attribute="snippet") | list) | tojson if reply else "[]" }}'>
+  <em>A pedir análise à IA...</em></section>
 
-<!-- Elemento A: indexar 5 ficheiros do GitHub com estes termos -->
-{% if gh_msg %}
+<!-- Elemento A: indexar 5 ficheiros do GitHub com estes termos
+     (o /github/index redireciona para aqui com ?gh=estado&gh_url=...) -->
+{% set gh = request.query_params.get("gh") %}
+{% if gh %}
+{# só links do GitHub: a query string vem do browser, não se mostra um "javascript:..." #}
+{% set gh_urls = [] %}
+{% for u in request.query_params.getlist("gh_url") if u.startswith("https://github.com/") %}{% set _ = gh_urls.append(u) %}{% endfor %}
+{% set gh_textos = {
+     "ok": gh_urls | length ~ " ficheiros do GitHub enviados para indexar",
+     "vazio": "o GitHub não encontrou ficheiros com estes termos",
+     "limite": "limite de pedidos do GitHub atingido, tentar daqui a 1 minuto",
+     "termos": "o GitHub não aceitou estes termos de pesquisa",
+     "rede": "não foi possível contactar o GitHub",
+     "gateway": "Gateway indisponível, nem todos os ficheiros foram enviados",
+     "erro": "erro do GitHub"} %}
 <section class="github">
-  <p><strong>GitHub:</strong> {{ gh_msg }}</p>
+  <p><strong>GitHub:</strong> {{ gh_textos.get(gh, "erro do GitHub") }}</p>
   {% if gh_urls %}<ul>{% for u in gh_urls %}<li><a href="{{ u }}">{{ u }}</a></li>{% endfor %}</ul>{% endif %}
 </section>
 {% endif %}

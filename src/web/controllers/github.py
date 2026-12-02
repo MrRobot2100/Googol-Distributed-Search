@@ -9,7 +9,7 @@ usar bibliotecas que escondam os detalhes):
 """
 import html
 import secrets
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import grpc
 import requests
@@ -17,7 +17,6 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from web.services import gateway, github_api
-from web.views import templates
 
 router = APIRouter(prefix="/github")
 
@@ -73,7 +72,7 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
 
 # ---- Elemento A: indexar ficheiros do GitHub ----
 # 5 ficheiros com os termos
-@router.post("/index", response_class=HTMLResponse)
+@router.post("/index")
 def index_from_github(request: Request, q: str = Form("")):
     voltar = f"/search?q={quote(q)}"
     token = request.cookies.get(COOKIE_TOKEN)
@@ -81,7 +80,7 @@ def index_from_github(request: Request, q: str = Form("")):
         # sem login: vai ao GitHub e volta a esta pesquisa
         return RedirectResponse(f"/github/login?next={quote(voltar)}", status_code=303)
 
-    urls, enviados, msg = [], [], ""
+    urls, enviados, estado = [], [], ""
     try:
         urls = github_api.search_code(token, q, 5)
     except requests.HTTPError as e:
@@ -91,28 +90,22 @@ def index_from_github(request: Request, q: str = Form("")):
             resp = RedirectResponse(f"/github/login?next={quote(voltar)}", status_code=303)
             resp.delete_cookie(COOKIE_TOKEN)
             return resp
-        msg = {403: "limite de pedidos do GitHub atingido, tentar daqui a 1 minuto",
-               429: "limite de pedidos do GitHub atingido, tentar daqui a 1 minuto",
-               422: "o GitHub não aceitou estes termos de pesquisa"}.get(codigo, f"erro {codigo} do GitHub")
+        estado = {403: "limite", 429: "limite", 422: "termos"}.get(codigo, "erro")
     except requests.RequestException:
-        msg = "não foi possível contactar o GitHub"
+        estado = "rede"
 
     for url in urls:
         try:
             gateway.submit(url)
             enviados.append(url)
-        except grpc.RpcError as e:
-            msg = f"Gateway indisponível ({e.code().name})"
+        except grpc.RpcError:
+            estado = "gateway"
             break
-    if not msg:
-        msg = f"{len(enviados)} ficheiros do GitHub enviados para indexar" if enviados \
-            else "o GitHub não encontrou ficheiros com estes termos"
+    if not estado:
+        estado = "ok" if enviados else "vazio"
 
-    # mostra a mesma página de resultados, com o aviso do GitHub por cima
-    reply, erro = None, ""
-    try:
-        reply = gateway.search(q, 0)
-    except grpc.RpcError as e:
-        erro = f"Gateway indisponível ({e.code().name})"
-    return templates.TemplateResponse(request, "search.html", {
-        "q": q, "page": 0, "reply": reply, "erro": erro, "gh_msg": msg, "gh_urls": enviados})
+    # Post/Redirect/Get: volta à página de resultados normal (/search, do Elemento B) com o
+    # resultado na query string. Assim não repetimos o código da página, e um F5 não volta
+    # a mandar os 5 URLs nem a gastar outro pedido ao GitHub.
+    params = urlencode([("q", q), ("gh", estado)] + [("gh_url", u) for u in enviados])
+    return RedirectResponse(f"/search?{params}", status_code=303)
