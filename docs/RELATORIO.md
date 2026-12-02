@@ -116,3 +116,13 @@ Testes feitos com todos os processos a correr (Fila, 2 Barrels, Gateway, Downloa
 | 19 | Fila desligada e religada com Downloaders a correr → os Downloaders esperam e retomam | ✔ |
 | 20 | Barrel novo (b3) acrescentado ao config sincroniza e fica com as mesmas páginas | ✔ |
 | 21 | Sistema distribuído por 2 PCs (Barrels em PCs diferentes) | Por ensaiar (antes da defesa) |
+
+## 6. Alteração ao contrato na Meta 2: prioridade na Fila
+
+**Problema.** A Fila é FIFO. Com o crawl a correr, acumula milhares de links descobertos pelos Downloaders (mais de 16 000 nos nossos testes). Um URL pedido por um utilizador ("Indexar URL", ou os 5 ficheiros do GitHub da Meta 2) ia para o fim e só era visitado horas depois.
+
+**Alteração.** Acrescentámos `bool priority = 2` ao `PutRequest`. A Gateway (`Submit`) envia `priority=True`, e os Downloaders continuam a enviar `false` (o valor por omissão). Com prioridade, a Fila põe os URLs novos **no início** (`appendleft`, pela ordem pedida); se o URL já estava à espera, passa para o início. Os links descobertos continuam a ir para o fim. Resultado: com 16 086 URLs pendentes, uma página submetida ficou pesquisável em 3 s.
+
+**Compatibilidade.** O campo é novo e opcional (proto3), por isso o formato na rede é compatível: uma Fila antiga ignora-o e um Downloader antigo continua a funcionar. Mas o código gerado tem de estar atualizado em cada máquina. Com um `googol_pb2.py` antigo, o `Gateway.Submit` rebenta ao construir `PutRequest(priority=True)` (`ValueError: Protocol message PutRequest has no "priority" field`). Por isso, depois de cada `git pull` que mude o `.proto`, é obrigatório correr o `gen-proto.bat`. O cabeçalho do `.proto` diz que as alterações ao contrato são feitas por acordo. Esta foi feita pelo Elemento A e comunicada ao Elemento B depois do commit.
+
+**Limitação conhecida.** O `Put` com prioridade não faz nada a um URL que já foi visitado, nem a um que está nesse momento a ser processado por um Downloader (com lease ativo). Nos dois casos, a resposta é a mesma: "já era conhecido". Distinguir os casos exigiria um campo novo no `PutReply` e uma mensagem diferente na Gateway (outra alteração ao contrato).

@@ -139,7 +139,7 @@ Instalar as dependências novas (uma vez): `pip install -r requirements.txt`.
 Prioridade na Fila: os URLs pedidos por um utilizador (Gateway `Submit`: "Indexar URL" na Web/Cliente e os 5
 ficheiros do GitHub) entram **à frente** na Fila (`PutRequest.priority`); os links descobertos pelos Downloaders
 entram no fim. Assim um URL indexado fica pesquisável em segundos mesmo com milhares de URLs pendentes.
-Como o `googol.proto` mudou, correr outra vez `.\gen-proto.bat` depois do `git pull`.
+**Depois de cada `git pull` que mude o `googol.proto`, correr `.\gen-proto.bat`.** Com um `googol_pb2.py` antigo, o `Gateway.Submit` rebenta com `ValueError` ("no field priority").
 
 Organização (MVC) em `src/web/`: `controllers/` (rotas HTTP e WebSocket), `services/` (Gateway por gRPC e APIs REST),
 `templates/` (páginas Jinja2), `static/` (CSS e JavaScript). Elemento A: `github.py`, `ai.py`, `github_api.py`,
