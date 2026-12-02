@@ -10,8 +10,9 @@ stub = pb_grpc.GatewayStub(grpc.insecure_channel(_cfg["gateway"]))
 
 
 def submit(url):
+    # 15 s: a Gateway tenta a Fila 3x (3 s cada) com esperas de 0,5+1+2 s, ~12,5 s no pior caso
     # pede à Gateway para indexar um URL (o mesmo que a opção 1 do Cliente)
-    return stub.Submit(pb.SubmitRequest(url=url), timeout=10)
+    return stub.Submit(pb.SubmitRequest(url=url), timeout=15)
 
 
 def search(query, page=0):
