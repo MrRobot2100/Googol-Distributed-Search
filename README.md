@@ -136,6 +136,13 @@ Instalar as dependências novas (uma vez): `pip install -r requirements.txt`.
 2. Arrancar a Meta 1 (fila, barrels, gateway, downloader) e depois `arrancar.bat web` (ou `cd src; python -m web`).
 3. Abrir http://localhost:8000.
 
+Login com o GitHub: o `github_redirect_uri` do `segredos.json` tem de ser **igual** a um dos *Redirect URIs* da
+OAuth App (hoje `http://localhost:8000/github/callback`; com HTTPS, acrescentar o `https://...` na OAuth App e
+mudar o `segredos.json`). Abrir o site sempre por `localhost` no PC do servidor Web, e não pelo IP: o GitHub
+volta a `localhost` e, vindo de outro endereço, o browser não envia o cookie do `state` e o login falha.
+Na defesa, o servidor Web corre na máquina #2, por isso o `segredos.json` tem de estar nessa máquina
+(passado em privado, nunca pelo git).
+
 Prioridade na Fila: os URLs pedidos por um utilizador (Gateway `Submit`: "Indexar URL" na Web/Cliente e os 5
 ficheiros do GitHub) entram **à frente** na Fila (`PutRequest.priority`); os links descobertos pelos Downloaders
 entram no fim. Assim um URL indexado fica pesquisável em segundos mesmo com milhares de URLs pendentes.
