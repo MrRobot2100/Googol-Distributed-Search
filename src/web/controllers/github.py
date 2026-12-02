@@ -26,6 +26,14 @@ COOKIE_NEXT = "gh_next"     # página para onde voltar depois do login
 COOKIE_TOKEN = "gh_token"   # access_token do GitHub (cookie de sessão: some ao fechar o browser)
 
 
+# cookie com as opções seguras
+def _set_cookie(resp, request, nome, valor, max_age=None):
+    # httponly: o JavaScript não lê; samesite=lax: não segue em pedidos de outros sites;
+    # secure: só viaja por HTTPS (ligado quando o site corre em https, desligado em http://localhost)
+    resp.set_cookie(nome, valor, max_age=max_age, httponly=True, samesite="lax",
+                    secure=request.url.scheme == "https")
+
+
 # só caminhos deste site
 def _local(path):
     # evita "open redirect" para outro domínio
@@ -40,8 +48,8 @@ def login(request: Request, next: str = "/"):
     #    regresso do GitHub vem de um login que ESTE browser começou (proteção CSRF)
     state = secrets.token_urlsafe(16)
     resp = RedirectResponse(github_api.authorize_url(state), status_code=302)
-    resp.set_cookie(COOKIE_STATE, state, max_age=600, httponly=True, samesite="lax")
-    resp.set_cookie(COOKIE_NEXT, _local(next), max_age=600, httponly=True, samesite="lax")
+    _set_cookie(resp, request, COOKIE_STATE, state, max_age=600)
+    _set_cookie(resp, request, COOKIE_NEXT, _local(next), max_age=600)
     return resp
 
 
@@ -64,7 +72,7 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
                             status_code=502)
 
     resp = RedirectResponse(_local(request.cookies.get(COOKIE_NEXT, "/")), status_code=302)
-    resp.set_cookie(COOKIE_TOKEN, token, httponly=True, samesite="lax")
+    _set_cookie(resp, request, COOKIE_TOKEN, token)   # sem max_age: cookie de sessão
     resp.delete_cookie(COOKIE_STATE)   # o state só serve uma vez
     resp.delete_cookie(COOKIE_NEXT)
     return resp
