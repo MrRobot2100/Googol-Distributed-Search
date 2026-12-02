@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<form action="/search" method="get" class="linha">
+  <input name="q" placeholder="Pesquisar..." required>
+  <button>Pesquisar</button>
+</form>
+
+<form action="/index" method="post" class="linha">
+  <input name="url" placeholder="https://... (indexar URL)" required>
+  <button>Indexar</button>
+</form>
+{% if msg %}<p class="msg">{{ msg }}</p>{% endif %}
+
+<!-- Elemento B: estatísticas em tempo real (WebSocket) -->
+<section id="stats"><h2>Estatísticas</h2><p>(a ligar...)</p></section>
+{% endblock %}
+{% block scripts %}<script src="/static/stats.js"></script>{% endblock %}

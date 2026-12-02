@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<form action="/search" method="get" class="linha">
+  <input name="q" value="{{ q }}" required>
+  <button>Pesquisar</button>
+</form>
+
+{% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
+
+<!-- Elemento A: análise com IA (preenchida por ai.js) -->
+<section id="ia" data-q="{{ q }}" data-page="{{ page }}"><em>A pedir análise à IA...</em></section>
+
+<!-- Elemento A: indexar 5 ficheiros do GitHub com estes termos -->
+<form action="/github/index" method="post">
+  <input type="hidden" name="q" value="{{ q }}">
+  <button>Indexar 5 ficheiros do GitHub com "{{ q }}"</button>
+</form>
+
+{% if reply %}
+  <p>{{ reply.total }} resultados (respondido pelo {{ reply.served_by }})</p>
+  {% for r in reply.results %}
+    <article>
+      <a href="{{ r.url }}"><strong>{{ r.title }}</strong></a><br>
+      <small>{{ r.url }}</small>
+      <p>{{ r.snippet }}</p>
+      <a href="/inbound?url={{ r.url | urlencode }}">{{ r.inbound_count }} ligações recebidas</a>
+    </article>
+  {% endfor %}
+  <nav>
+    {% if page > 0 %}<a href="/search?q={{ q | urlencode }}&page={{ page - 1 }}">&laquo; Anterior</a>{% endif %}
+    {% if (page + 1) * 10 < reply.total %}<a href="/search?q={{ q | urlencode }}&page={{ page + 1 }}">Seguinte &raquo;</a>{% endif %}
+  </nav>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="/static/ai.js"></script>{% endblock %}

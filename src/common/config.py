@@ -23,3 +23,17 @@ def barrel_address(cfg, barrel_id):
 def port_of(address):
     """'localhost:50061' -> 50061"""
     return int(address.rsplit(":", 1)[1])
+
+
+# ---- Elemento A: segredos das APIs REST (Meta 2) ----
+# segredos.json fica na raiz do repo e NÃO vai para o git (.gitignore)
+SECRETS_PATH = Path(__file__).resolve().parents[2] / "segredos.json"
+
+
+def load_secrets():
+    # lê os segredos
+    path = Path(os.environ.get("GOOGOL_SEGREDOS", SECRETS_PATH))
+    if not path.exists():
+        raise FileNotFoundError("Falta o segredos.json: copiar o segredos.example.json e preencher")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)

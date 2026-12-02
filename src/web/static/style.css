@@ -1,0 +1,9 @@
+body { font-family: system-ui, sans-serif; max-width: 800px; margin: 0 auto; padding: 0 16px; }
+header { padding: 16px 0; }
+.logo { font-size: 1.6em; font-weight: bold; text-decoration: none; color: #3367d6; }
+.linha { display: flex; gap: 8px; margin: 8px 0; }
+.linha input { flex: 1; padding: 6px; }
+article { margin: 16px 0; }
+.msg { color: #276b2e; }
+.erro { color: #b3261e; }
+#ia { background: #f3f6fb; padding: 8px 12px; border-radius: 6px; margin: 12px 0; }

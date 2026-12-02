@@ -13,7 +13,7 @@ if not exist ".venv\Scripts\activate.bat" (
 call .venv\Scripts\activate.bat
 if not exist "src\googol_pb2.py" call gen-proto.bat
 set "COMPONENTES=%*"
-if "%COMPONENTES%"=="" set "COMPONENTES=fila b1 b2 gateway downloader cliente"
+if "%COMPONENTES%"=="" set "COMPONENTES=fila b1 b2 gateway downloader cliente web"
 for %%c in (%COMPONENTES%) do call :arranca %%c
 exit /b 0
 
@@ -26,6 +26,7 @@ if /i "%~1"=="b3"         set "CMD=python -m barrel --id b3"
 if /i "%~1"=="gateway"    set "CMD=python -m gateway"
 if /i "%~1"=="downloader" set "CMD=python -m downloader"
 if /i "%~1"=="cliente"    set "CMD=python -m client"
+if /i "%~1"=="web"        set "CMD=python -m web"
 if not defined CMD (
   echo Componente desconhecido: %~1
   exit /b 0

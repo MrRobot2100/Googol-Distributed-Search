@@ -124,3 +124,18 @@ Segue a 1.ª opção do enunciado (§5.3).
 | Gateway | — | `Submit` com retry, round-robin, failover, verificação periódica, estatísticas, `WatchStats` |
 | Client | — | menu, paginação, retry, estatísticas ao vivo |
 | Partilhado | `googol.proto`, testes, relatório, README | idem |
+
+## Meta 2: servidor Web (FastAPI)
+
+Instalar as dependências novas (uma vez): `pip install -r requirements.txt`.
+
+1. Copiar `segredos.example.json` para `segredos.json` (na raiz; não vai para o git) e preencher:
+   - `github_client_id` / `github_client_secret`: criar uma OAuth App em GitHub → Settings → Developer settings →
+     OAuth Apps, com *Authorization callback URL* = `http://localhost:8000/github/callback`;
+   - `ai_api_key`: chave da API de IA (por omissão Gemini, endpoint compatível com OpenAI).
+2. Arrancar a Meta 1 (fila, barrels, gateway, downloader) e depois `arrancar.bat web` (ou `cd src; python -m web`).
+3. Abrir http://localhost:8000.
+
+Organização (MVC) em `src/web/`: `controllers/` (rotas HTTP e WebSocket), `services/` (Gateway por gRPC e APIs REST),
+`templates/` (páginas Jinja2), `static/` (CSS e JavaScript). Elemento A: `github.py`, `ai.py`, `github_api.py`,
+`ai_api.py`, `ai.js`. Elemento B: `pages.py`, `stats_ws.py`, `stats.js` e templates.
