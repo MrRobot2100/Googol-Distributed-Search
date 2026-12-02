@@ -3,6 +3,6 @@
   "github_client_secret": "COLAR_AQUI",
   "github_redirect_uri": "http://localhost:8000/github/callback",
   "ai_url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-  "ai_model": "gemini-2.5-flash",
+  "ai_model": "gemini-3.5-flash-lite",
   "ai_api_key": "COLAR_AQUI"
 }
