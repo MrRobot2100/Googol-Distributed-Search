@@ -11,7 +11,16 @@
 </form>
 {% if msg %}<p class="msg">{{ msg }}</p>{% endif %}
 
-<!-- Elemento B: estatísticas em tempo real (WebSocket) -->
-<section id="stats"><h2>Estatísticas</h2><p>(a ligar...)</p></section>
+<!-- Elemento B: estatísticas em tempo real (WebSocket /ws/stats, preenchidas por stats.js) -->
+<section id="stats">
+  <h2>Estatísticas <small id="stats-estado">a ligar...</small></h2>
+  <h3>10 pesquisas mais comuns</h3>
+  <ol id="stats-top"></ol>
+  <h3>Barrels ativos</h3>
+  <table id="stats-barrels">
+    <thead><tr><th>Barrel</th><th>Páginas</th><th>Palavras</th><th>Tempo médio (décimas de s)</th><th>Pesquisas</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
 {% endblock %}
 {% block scripts %}<script src="/static/stats.js"></script>{% endblock %}

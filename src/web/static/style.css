@@ -7,3 +7,6 @@ article { margin: 16px 0; }
 .msg { color: #276b2e; }
 .erro { color: #b3261e; }
 #ia { background: #f3f6fb; padding: 8px 12px; border-radius: 6px; margin: 12px 0; }
+#stats-estado { font-size: 0.55em; font-weight: normal; color: #666; }
+#stats table { border-collapse: collapse; width: 100%; }
+#stats th, #stats td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #ddd; }
