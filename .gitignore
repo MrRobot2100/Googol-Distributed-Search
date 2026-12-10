@@ -6,3 +6,4 @@ data/*
 !data/.gitkeep
 .vscode/
 segredos.json
+certs/

@@ -34,6 +34,12 @@ def _set_cookie(resp, request, nome, valor, max_age=None):
                     secure=request.url.scheme == "https")
 
 
+# endereço do nosso callback
+def _redirect_uri(request):
+    # http ou https conforme o site está a correr; tem de estar registado na OAuth App
+    return str(request.url_for("callback"))
+
+
 # só caminhos deste site
 def _local(path):
     # evita "open redirect" para outro domínio
@@ -47,7 +53,7 @@ def login(request: Request, next: str = "/"):
     # 1. state aleatório: no callback confirmamos que é o mesmo, para garantir que o
     #    regresso do GitHub vem de um login que ESTE browser começou (proteção CSRF)
     state = secrets.token_urlsafe(16)
-    resp = RedirectResponse(github_api.authorize_url(state), status_code=302)
+    resp = RedirectResponse(github_api.authorize_url(state, _redirect_uri(request)), status_code=302)
     _set_cookie(resp, request, COOKIE_STATE, state, max_age=600)
     _set_cookie(resp, request, COOKIE_NEXT, _local(next), max_age=600)
     return resp
@@ -66,7 +72,7 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
 
     # 3. troca o code (curto, de uso único) pelo access_token, servidor-a-servidor
     try:
-        token = github_api.exchange_code(code)
+        token = github_api.exchange_code(code, _redirect_uri(request))
     except Exception as e:
         return HTMLResponse(f"Falha a obter o token do GitHub: {html.escape(str(e))}. <a href='/'>Voltar</a>",
                             status_code=502)
