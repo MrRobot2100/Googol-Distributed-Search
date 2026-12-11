@@ -12,3 +12,21 @@ article { margin: 16px 0; }
 #stats th, #stats td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #ddd; }
 .info { color: #555; }
 .paginas { display: flex; gap: 16px; margin: 16px 0; }
+
+/* ---- Telemóvel ---- */
+/* URLs compridos partem em vez de saírem do ecrã */
+a, small, li, p { overflow-wrap: anywhere; }
+/* 16px: abaixo disto o iPhone faz zoom ao tocar no campo */
+input, button { font-size: 16px; box-sizing: border-box; }
+button { padding: 6px 12px; cursor: pointer; }
+
+@media (max-width: 600px) {
+  body { padding: 0 12px; }
+  header { padding: 12px 0; }
+  .linha input, .linha button { min-height: 44px; }   /* alvo de toque confortável */
+  h2 { font-size: 1.25em; }
+  /* a tabela dos Barrels desliza para o lado dentro da caixa, em vez de alargar a página */
+  #stats-barrels { display: block; overflow-x: auto; }
+  #stats th, #stats td { padding: 4px 6px; font-size: 0.9em; }
+  .paginas a { padding: 10px 0; }                    /* Anterior/Seguinte fáceis de tocar */
+}
