@@ -1,56 +1,52 @@
 {% extends "base.html" %}
 {% block content %}
 <form action="/search" method="get" class="linha">
-  <input name="q" value="{{ q }}" required>
+  <input name="q" value="{{ q }}" placeholder="Pesquisar..." required>
   <button>Pesquisar</button>
 </form>
 
 {% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
 
-<!-- Elemento A: análise com IA (preenchida por ai.js, com as citações desta página) -->
-<section id="ia" data-q="{{ q }}"
-         data-citacoes='{{ (reply.results | map(attribute="snippet") | list) | tojson if reply else "[]" }}'>
-  <em>A pedir análise à IA...</em></section>
-
-<!-- Elemento A: indexar 5 ficheiros do GitHub com estes termos
-     (o /github/index redireciona para aqui com ?gh=estado&gh_url=...) -->
-{% set gh = request.query_params.get("gh") %}
-{% if gh %}
-{# só links do GitHub: a query string vem do browser, não se mostra um "javascript:..." #}
-{% set gh_urls = [] %}
-{% for u in request.query_params.getlist("gh_url") if u.startswith("https://github.com/") %}{% set _ = gh_urls.append(u) %}{% endfor %}
-{% set gh_textos = {
-     "ok": gh_urls | length ~ " ficheiros do GitHub enviados para indexar",
-     "vazio": "o GitHub não encontrou ficheiros com estes termos",
-     "limite": "limite de pedidos do GitHub atingido, tentar daqui a 1 minuto",
-     "termos": "o GitHub não aceitou estes termos de pesquisa",
-     "rede": "não foi possível contactar o GitHub",
-     "gateway": "Gateway indisponível, nem todos os ficheiros foram enviados",
-     "erro": "erro do GitHub"} %}
+{% if github %}
+<!-- Elemento A: resultado do "Indexar 5 ficheiros do GitHub" (texto preparado no pages.py) -->
 <section class="github">
-  <p><strong>GitHub:</strong> {{ gh_textos.get(gh, "erro do GitHub") }}</p>
-  {% if gh_urls %}<ul>{% for u in gh_urls %}<li><a href="{{ u }}">{{ u }}</a></li>{% endfor %}</ul>{% endif %}
+  <p><strong>GitHub:</strong> {{ github.texto }}</p>
+  {% if github.urls %}<ul>{% for u in github.urls %}<li><a href="{{ u }}">{{ u }}</a></li>{% endfor %}</ul>{% endif %}
 </section>
 {% endif %}
+
+{% if reply %}
+  {% if reply.results %}
+    <!-- Elemento A: análise com IA (preenchida por ai.js, com as citações desta página) -->
+    <section id="ia" data-q="{{ q }}" data-citacoes='{{ citacoes | tojson }}'>
+      <em>A pedir análise à IA...</em></section>
+
+    <p class="info">{{ reply.total }} resultados · página {{ pagina_humana }} de {{ total_paginas }} · respondido pelo {{ reply.served_by }}</p>
+    {% for r in reply.results %}
+      <article>
+        <a href="{{ r.url }}"><strong>{{ r.title or r.url }}</strong></a><br>
+        <small>{{ r.url }}</small>
+        {% if r.snippet %}<p>{{ r.snippet }}</p>{% endif %}
+        <a href="/inbound?url={{ r.url | urlencode }}">{{ r.inbound_count }} ligações recebidas</a>
+      </article>
+    {% endfor %}
+  {% elif reply.total %}
+    <p class="info">Esta página já não tem resultados. <a href="/search?q={{ q | urlencode }}">Voltar à primeira página</a></p>
+  {% else %}
+    <p class="info">Nenhuma página contém todos os termos "{{ q }}".</p>
+  {% endif %}
+  <nav class="paginas">
+    {% if anterior is not none %}<a href="/search?q={{ q | urlencode }}&page={{ anterior }}">&laquo; Anterior</a>{% endif %}
+    {% if seguinte is not none %}<a href="/search?q={{ q | urlencode }}&page={{ seguinte }}">Seguinte &raquo;</a>{% endif %}
+  </nav>
+{% endif %}
+
+{% if q %}
+<!-- Elemento A: indexar 5 ficheiros do GitHub com estes termos -->
 <form action="/github/index" method="post">
   <input type="hidden" name="q" value="{{ q }}">
   <button>Indexar 5 ficheiros do GitHub com "{{ q }}"</button>
 </form>
-
-{% if reply %}
-  <p>{{ reply.total }} resultados (respondido pelo {{ reply.served_by }})</p>
-  {% for r in reply.results %}
-    <article>
-      <a href="{{ r.url }}"><strong>{{ r.title }}</strong></a><br>
-      <small>{{ r.url }}</small>
-      <p>{{ r.snippet }}</p>
-      <a href="/inbound?url={{ r.url | urlencode }}">{{ r.inbound_count }} ligações recebidas</a>
-    </article>
-  {% endfor %}
-  <nav>
-    {% if page > 0 %}<a href="/search?q={{ q | urlencode }}&page={{ page - 1 }}">&laquo; Anterior</a>{% endif %}
-    {% if (page + 1) * 10 < reply.total %}<a href="/search?q={{ q | urlencode }}&page={{ page + 1 }}">Seguinte &raquo;</a>{% endif %}
-  </nav>
 {% endif %}
 {% endblock %}
 {% block scripts %}<script src="/static/ai.js"></script>{% endblock %}

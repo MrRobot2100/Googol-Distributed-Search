@@ -6,10 +6,11 @@
 </form>
 
 <form action="/index" method="post" class="linha">
-  <input name="url" placeholder="https://... (indexar URL)" required>
+  <input name="url" value="{{ url }}" placeholder="https://... (indexar URL)" required>
   <button>Indexar</button>
 </form>
 {% if msg %}<p class="msg">{{ msg }}</p>{% endif %}
+{% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
 
 <!-- Elemento B: estatísticas em tempo real (WebSocket /ws/stats, preenchidas por stats.js) -->
 <section id="stats">

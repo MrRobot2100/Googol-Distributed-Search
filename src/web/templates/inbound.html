@@ -4,11 +4,18 @@
 <p><small>{{ url }}</small></p>
 {% if erro %}<p class="erro">{{ erro }}</p>{% endif %}
 {% if reply %}
-  <p>{{ reply.total }} páginas</p>
-  <ul>{% for u in reply.urls %}<li><a href="{{ u }}">{{ u }}</a></li>{% endfor %}</ul>
-  <nav>
-    {% if page > 0 %}<a href="/inbound?url={{ url | urlencode }}&page={{ page - 1 }}">&laquo; Anterior</a>{% endif %}
-    {% if (page + 1) * 10 < reply.total %}<a href="/inbound?url={{ url | urlencode }}&page={{ page + 1 }}">Seguinte &raquo;</a>{% endif %}
+  {% if reply.urls %}
+    <p class="info">{{ reply.total }} páginas · página {{ pagina_humana }} de {{ total_paginas }}</p>
+    <ul>{% for u in reply.urls %}<li><a href="{{ u }}">{{ u }}</a></li>{% endfor %}</ul>
+  {% elif reply.total %}
+    <p class="info">Esta página já não tem resultados. <a href="/inbound?url={{ url | urlencode }}">Voltar à primeira página</a></p>
+  {% else %}
+    <p class="info">Nenhuma página indexada aponta para este URL.</p>
+  {% endif %}
+  <nav class="paginas">
+    {% if anterior is not none %}<a href="/inbound?url={{ url | urlencode }}&page={{ anterior }}">&laquo; Anterior</a>{% endif %}
+    {% if seguinte is not none %}<a href="/inbound?url={{ url | urlencode }}&page={{ seguinte }}">Seguinte &raquo;</a>{% endif %}
   </nav>
 {% endif %}
+<p><a href="javascript:history.back()">&laquo; Voltar</a></p>
 {% endblock %}
