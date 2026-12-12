@@ -23,6 +23,37 @@
     return tr;
   }
 
+  // Top 10 em barras. Os <li> de cada pesquisa são reaproveitados entre mensagens
+  // (em vez de recriados), para a barra crescer com animação em vez de saltar.
+  const linhas = new Map();                          // pesquisa -> <li> (span texto, b contagem, i barra)
+
+  function desenharTop(lista) {
+    const max = Math.max(...lista.map(q => q.count), 1);
+    const visiveis = new Set();
+    const itens = lista.map(q => {
+      visiveis.add(q.query);
+      let li = linhas.get(q.query);
+      const nova = !li;
+      if (nova) {
+        li = document.createElement("li");
+        li.append(el("span", q.query), el("b", ""), document.createElement("i"));
+        linhas.set(q.query, li);
+      }
+      const num = li.children[1];
+      if (!nova && num.textContent !== String(q.count)) {
+        li.classList.remove("sobe");                  // reinicia a animação "acabou de mudar"
+        void li.offsetWidth;
+        li.classList.add("sobe");
+      }
+      num.textContent = q.count;
+      return [li, (100 * q.count / max) + "%"];
+    });
+    for (const q of linhas.keys()) if (!visiveis.has(q)) linhas.delete(q);   // saiu do top 10
+    top.replaceChildren(...itens.map(([li]) => li));
+    // só depois de estarem na página: as barras novas crescem a partir de 0
+    requestAnimationFrame(() => itens.forEach(([li, w]) => { li.children[2].style.width = w; }));
+  }
+
   function desenhar(s) {
     if (s.gateway_em_baixo) {
       estado.textContent = "Gateway indisponível, a tentar de novo...";
@@ -30,11 +61,14 @@
     }
     estado.textContent = "ao vivo";
 
-    // 10 pesquisas mais comuns
+    // 10 pesquisas mais comuns, em barras
     if (s.top_queries.length) {
-      top.replaceChildren(...s.top_queries.map(q => el("li", `${q.query} (${q.count})`)));
+      desenharTop(s.top_queries);
     } else {
-      top.replaceChildren(el("li", "ainda não houve pesquisas"));
+      linhas.clear();
+      const li = el("li", "ainda não houve pesquisas");
+      li.className = "vazio";
+      top.replaceChildren(li);
     }
 
     // Barrels ativos (os que estão em SYNCING ou em baixo não contam)

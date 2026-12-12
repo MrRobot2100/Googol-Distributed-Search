@@ -30,3 +30,19 @@ button { padding: 6px 12px; cursor: pointer; }
   #stats th, #stats td { padding: 4px 6px; font-size: 0.9em; }
   .paginas a { padding: 10px 0; }                    /* Anterior/Seguinte fáceis de tocar */
 }
+
+/* ---- Top 10 em barras (a largura de cada barra é calculada no stats.js) ---- */
+#stats-top { list-style: none; padding: 0; margin: 8px 0 16px; counter-reset: pos; }
+#stats-top li { display: grid; grid-template-columns: 1.8em minmax(0, 1fr) auto; column-gap: 8px;
+                align-items: center; padding: 4px 6px; border-radius: 6px; counter-increment: pos; }
+#stats-top li::before { content: counter(pos) "."; color: #888; grid-row: span 2; }
+#stats-top li b { font-variant-numeric: tabular-nums; }
+#stats-top li i { grid-column: 2 / 4; height: 8px; margin-top: 3px; border-radius: 4px;
+                  background: #3367d6; width: 0; transition: width .6s ease; }
+#stats-top li.sobe { animation: sobe 1.2s ease-out; }        /* a contagem desta pesquisa acabou de mudar */
+#stats-top li.sobe i { animation: barra 1.2s ease-out; }
+@keyframes sobe { from { background: #fde7ef; } to { background: transparent; } }
+@keyframes barra { from { background: #e0115f; } to { background: #3367d6; } }
+#stats-top li.vazio { display: block; color: #666; }
+#stats-top li.vazio::before { content: none; }
+@media (prefers-reduced-motion: reduce) { #stats-top li i { transition: none; } #stats-top li.sobe, #stats-top li.sobe i { animation: none; } }
