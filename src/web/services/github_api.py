@@ -15,18 +15,18 @@ SEARCH_CODE_URL = "https://api.github.com/search/code"
 
 
 # ---- Elemento A: GitHub REST ----
-def authorize_url(state):
+def authorize_url(state, redirect_uri):
     # URL da página de login
     s = config.load_secrets()
     params = {
         "client_id": s["github_client_id"],
-        "redirect_uri": s["github_redirect_uri"],
+        "redirect_uri": redirect_uri,   # tem de ser um dos Redirect URIs da OAuth App
         "state": state,
     }
     return f"{AUTHORIZE_URL}?{urlencode(params)}"
 
 
-def exchange_code(code):
+def exchange_code(code, redirect_uri):
     # troca code por token: pedido servidor-a-servidor, por isso o client_secret nunca passa pelo browser
     s = config.load_secrets()
     r = requests.post(
@@ -35,7 +35,7 @@ def exchange_code(code):
             "client_id": s["github_client_id"],
             "client_secret": s["github_client_secret"],
             "code": code,
-            "redirect_uri": s["github_redirect_uri"],
+            "redirect_uri": redirect_uri,   # o mesmo do authorize (o GitHub confirma)
         },
         headers={"Accept": "application/json"},  # sem isto o GitHub responde em form-urlencoded
         timeout=10,

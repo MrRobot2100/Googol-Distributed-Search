@@ -1,6 +1,7 @@
-# Googol · Motor de pesquisa distribuído (SD 2026/27, Meta 1)
+# Googol · Motor de pesquisa distribuído (SD 2026/27, Metas 1 e 2)
 
-Python + gRPC. Relatório em [`docs/RELATORIO.md`](docs/RELATORIO.md), desenho em [`docs/DESIGN.md`](docs/DESIGN.md)
+Python + gRPC (Meta 1) + servidor Web FastAPI (Meta 2). Relatórios em [`docs/RELATORIO.md`](docs/RELATORIO.md) (Meta 1)
+e [`docs/RELATORIO_META2.md`](docs/RELATORIO_META2.md) (Meta 2), desenho em [`docs/DESIGN.md`](docs/DESIGN.md)
 e contrato entre componentes em [`protos/googol.proto`](protos/googol.proto).
 
 Grupo: José Pedro (Elemento A) e Francisco Bernardo (Elemento B).
@@ -9,7 +10,7 @@ Grupo: José Pedro (Elemento A) e Francisco Bernardo (Elemento B).
 
 - Windows com PowerShell (os scripts `.bat` são para Windows; em Linux/macOS usar os comandos da secção "Correr à mão").
 - Python 3.12 ou 3.13.
-- Portos livres: 50050 (Fila), 50051 (Gateway), 50052 e 50053 (Barrels). Se um processo não arrancar com
+- Portos livres (ver `config.json`): 40050 (Fila), 40051 (Gateway), 40052 e 40053 (Barrels), 8000 (Web). Se um processo não arrancar com
   `Failed to bind ... Permission denied`, o Windows pode ter o porto reservado: ver
   `netsh interface ipv4 show excludedportrange protocol=tcp` e mudar o porto no `config.json`.
 
@@ -35,12 +36,12 @@ pip install -r requirements.txt
 Na raiz do repositório:
 
 ```
-arrancar.bat                       # abre uma janela para cada: fila, b1, b2, gateway, downloader, cliente
+arrancar.bat                       # abre uma janela para cada: fila, b1, b2, gateway, downloader, cliente, web
 arrancar.bat fila b1 gateway       # só os componentes indicados
 limpar.bat                         # apaga os índices dos Barrels e a Fila (parar tudo antes)
 ```
 
-Nomes aceites pelo `arrancar.bat`: `fila`, `b1`, `b2`, `b3`, `gateway`, `downloader`, `cliente`.
+Nomes aceites pelo `arrancar.bat`: `fila`, `b1`, `b2`, `b3`, `gateway`, `downloader`, `cliente`, `web`.
 Para parar um componente, fechar a janela dele ou carregar `Ctrl+C` nela.
 
 ## Correr à mão
@@ -55,9 +56,10 @@ python -m barrel --id b2
 python -m gateway
 python -m downloader        # pode haver vários
 python -m client
+python -m web               # servidor Web (Meta 2)
 ```
 
-Ordem recomendada: Fila, Barrels, Gateway, Downloader(s), Cliente.
+Ordem recomendada: Fila, Barrels, Gateway, Downloader(s), Cliente / Web.
 
 ## Usar
 
@@ -76,9 +78,10 @@ Os dados ficam em `data/`: `b1.log` e `b2.log` (índice de cada Barrel) e `queue
 2. Ver o IP de cada PC com `ipconfig` (linha "IPv4 Address").
 3. Criar um `config.2pcs.json`, igual nos dois PCs, com os IPs reais no lugar de `localhost`, por exemplo:
    ```json
-   { "queue": "192.168.1.10:50050", "gateway": "192.168.1.10:50051",
-     "barrels": [ {"id": "b1", "address": "192.168.1.10:50052"},
-                  {"id": "b2", "address": "192.168.1.20:50053"} ] }
+   { "queue": "192.168.1.10:40050", "gateway": "192.168.1.10:40051",
+     "web": "192.168.1.20:8000",
+     "barrels": [ {"id": "b1", "address": "192.168.1.10:40052"},
+                  {"id": "b2", "address": "192.168.1.20:40053"} ] }
    ```
 4. Em cada PC, antes de arrancar: `set GOOGOL_CONFIG=%CD%\config.2pcs.json` (cmd) ou
    `$env:GOOGOL_CONFIG = "$PWD\config.2pcs.json"` (PowerShell), e arrancar só os componentes desse PC,
@@ -100,6 +103,8 @@ googol/
 ├── docs/                relatório e desenho
 ├── gen-proto.bat / .sh  gera src/googol_pb2*.py a partir do .proto
 ├── arrancar.bat         arranca componentes em janelas separadas
+├── gerar-certificado.bat  certificado autoassinado para HTTPS (cria certs/, que não vai para o git)
+├── segredos.example.json  modelo do segredos.json (chaves do GitHub e da IA; o verdadeiro não vai para o git)
 ├── limpar.bat           apaga os dados (índices e Fila)
 ├── data/                persistência (não vai para o git)
 └── src/
@@ -108,7 +113,8 @@ googol/
     ├── downloader/      Downloader           (Elemento A)
     ├── barrel/          Index Storage Barrel (A: multicast · B: índice, log e pesquisa)
     ├── gateway/         Gateway              (Elemento B)
-    └── client/          Client               (Elemento B)
+    ├── client/          Client               (Elemento B)
+    └── web/             servidor Web FastAPI (Meta 2, MVC: controllers/ services/ templates/ static/)
 ```
 
 ## Divisão de tarefas
@@ -131,15 +137,20 @@ Instalar as dependências novas (uma vez): `pip install -r requirements.txt`.
 
 1. Copiar `segredos.example.json` para `segredos.json` (na raiz; não vai para o git) e preencher:
    - `github_client_id` / `github_client_secret`: criar uma OAuth App em GitHub → Settings → Developer settings →
-     OAuth Apps, com *Authorization callback URL* = `http://localhost:8000/github/callback`;
+     OAuth Apps, com os *Redirect URIs* indicados em "Login com o GitHub" (abaixo);
    - `ai_api_key`: chave da API de IA (por omissão Gemini, endpoint compatível com OpenAI).
 2. Arrancar a Meta 1 (fila, barrels, gateway, downloader) e depois `arrancar.bat web` (ou `cd src; python -m web`).
-3. Abrir http://localhost:8000.
+3. Abrir http://localhost:8000 (ou https://localhost:8000, ver HTTPS abaixo).
 
-Login com o GitHub: o `github_redirect_uri` do `segredos.json` tem de ser **igual** a um dos *Redirect URIs* da
-OAuth App (hoje `http://localhost:8000/github/callback`; com HTTPS, acrescentar o `https://...` na OAuth App e
-mudar o `segredos.json`). Abrir o site sempre por `localhost` no PC do servidor Web, e não pelo IP: o GitHub
-volta a `localhost` e, vindo de outro endereço, o browser não envia o cookie do `state` e o login falha.
+**HTTPS.** Correr uma vez `.\gerar-certificado.bat` (usa o `openssl` do Git para Windows): cria `certs\googol.key`
+e `certs\googol.crt`. A partir daí o `arrancar.bat web` serve em **https://localhost:8000** (os WebSockets passam a
+`wss://` e os cookies do GitHub a `Secure`). O certificado é autoassinado, por isso o browser avisa na primeira vez:
+"Avançadas" → "Continuar para localhost". Para voltar a HTTP: apagar a pasta `certs\` ou `set GOOGOL_HTTP=1`.
+
+**Login com o GitHub.** O endereço de callback é calculado a partir do pedido, por isso a OAuth App tem de ter
+registados **os dois** *Redirect URIs*: `http://localhost:8000/github/callback` e
+`https://localhost:8000/github/callback`. Abrir o site sempre por `localhost` no PC do servidor Web, e não pelo
+IP: o GitHub só aceita os endereços registados, e um login começado noutro endereço não tem o cookie do `state`.
 Na defesa, o servidor Web corre na máquina #2, por isso o `segredos.json` tem de estar nessa máquina
 (passado em privado, nunca pelo git).
 
