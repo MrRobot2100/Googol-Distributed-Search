@@ -7,16 +7,16 @@ usar bibliotecas que escondam os detalhes):
   3. /github/callback  -> troca o code por um access_token (POST ao GitHub, com o client_secret)
   4. /github/index     -> GET /search/code com o token; os 5 primeiros URLs vão para a Gateway
 """
-import html
 import secrets
 from urllib.parse import quote, urlencode
 
 import grpc
 import requests
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 
 from web.services import gateway, github_api
+from web.views import templates
 
 router = APIRouter(prefix="/github")
 
@@ -40,6 +40,11 @@ def _redirect_uri(request):
     return str(request.url_for("callback"))
 
 
+# página de erro (template erro.html: o HTML fica no template, não no Python; o Jinja escapa a mensagem)
+def _erro(request, msg, status, voltar="/"):
+    return templates.TemplateResponse(request, "erro.html", {"msg": msg, "voltar": voltar}, status_code=status)
+
+
 # só caminhos deste site
 def _local(path):
     # evita "open redirect" para outro domínio
@@ -57,8 +62,8 @@ def login(request: Request, next: str = "/"):
         url = github_api.authorize_url(state, _redirect_uri(request))
     except (FileNotFoundError, KeyError):
         # sem segredos.json (ou sem github_client_id): mensagem simples, nunca uma exceção
-        return HTMLResponse("Login no GitHub indisponível: falta configurar o segredos.json (ver README). "
-                            f"<a href='{html.escape(_local(next))}'>Voltar</a>", status_code=503)
+        return _erro(request, "Login no GitHub indisponível: falta configurar o segredos.json (ver README).",
+                     503, _local(next))
     resp = RedirectResponse(url, status_code=302)
     _set_cookie(resp, request, COOKIE_STATE, state, max_age=600)
     _set_cookie(resp, request, COOKIE_NEXT, _local(next), max_age=600)
@@ -70,18 +75,16 @@ def login(request: Request, next: str = "/"):
 def callback(request: Request, code: str = "", state: str = "", error: str = ""):
     # 2. o GitHub volta aqui com ?code=...&state=... (ou ?error=access_denied se o utilizador recusou)
     if error:
-        return HTMLResponse(f"Login no GitHub cancelado ({html.escape(error)}). <a href='/'>Voltar</a>",
-                            status_code=400)
+        return _erro(request, f"Login no GitHub cancelado ({error}).", 400)
     esperado = request.cookies.get(COOKIE_STATE)
     if not code or not esperado or not secrets.compare_digest(state, esperado):
-        return HTMLResponse("Pedido OAuth inválido (state não confere). <a href='/'>Voltar</a>", status_code=400)
+        return _erro(request, "Pedido OAuth inválido (state não confere).", 400)
 
     # 3. troca o code (curto, de uso único) pelo access_token, servidor-a-servidor
     try:
         token = github_api.exchange_code(code, _redirect_uri(request))
     except Exception as e:
-        return HTMLResponse(f"Falha a obter o token do GitHub: {html.escape(str(e))}. <a href='/'>Voltar</a>",
-                            status_code=502)
+        return _erro(request, f"Falha a obter o token do GitHub: {e}.", 502)
 
     resp = RedirectResponse(_local(request.cookies.get(COOKIE_NEXT, "/")), status_code=302)
     _set_cookie(resp, request, COOKIE_TOKEN, token)   # sem max_age: cookie de sessão

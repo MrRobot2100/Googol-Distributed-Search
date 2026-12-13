@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- página de erro simples (usada pelo login do GitHub): só mostra a mensagem e um link para voltar -->
+<p class="erro">{{ msg }}</p>
+<p><a href="{{ voltar }}">&laquo; Voltar</a></p>
+{% endblock %}
