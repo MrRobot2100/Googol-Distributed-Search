@@ -53,7 +53,13 @@ def login(request: Request, next: str = "/"):
     # 1. state aleatório: no callback confirmamos que é o mesmo, para garantir que o
     #    regresso do GitHub vem de um login que ESTE browser começou (proteção CSRF)
     state = secrets.token_urlsafe(16)
-    resp = RedirectResponse(github_api.authorize_url(state, _redirect_uri(request)), status_code=302)
+    try:
+        url = github_api.authorize_url(state, _redirect_uri(request))
+    except (FileNotFoundError, KeyError):
+        # sem segredos.json (ou sem github_client_id): mensagem simples, nunca uma exceção
+        return HTMLResponse("Login no GitHub indisponível: falta configurar o segredos.json (ver README). "
+                            f"<a href='{html.escape(_local(next))}'>Voltar</a>", status_code=503)
+    resp = RedirectResponse(url, status_code=302)
     _set_cookie(resp, request, COOKIE_STATE, state, max_age=600)
     _set_cookie(resp, request, COOKIE_NEXT, _local(next), max_age=600)
     return resp
