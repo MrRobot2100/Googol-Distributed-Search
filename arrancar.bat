@@ -3,7 +3,7 @@ REM Arranca componentes do Googol, cada um na sua janela (com a .venv ativa e de
 REM Uso, na raiz do repositorio:
 REM   arrancar.bat                      tudo: fila b1 b2 gateway downloader cliente
 REM   arrancar.bat fila b1 gateway      so os indicados (ex.: num dos PCs, na defesa)
-REM Para usar outro config (2 PCs), antes:  set GOOGOL_CONFIG=%CD%\config.2pcs.json
+REM Para usar outro config (2 PCs), antes:  set GOOGOL_CONFIG=%CD%\config2pc.json
 setlocal
 cd /d "%~dp0"
 if not exist ".venv\Scripts\activate.bat" (
