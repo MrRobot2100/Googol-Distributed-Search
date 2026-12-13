@@ -5,7 +5,7 @@ Sistemas Distribuídos 2026/27 · José Pedro (Elemento A) e Francisco Bernardo 
 A Meta 2 acrescenta um servidor Web (FastAPI) à Meta 1, descrita em [`RELATORIO.md`](RELATORIO.md). O
 servidor Web é mais um cliente gRPC da Gateway, por isso a Web e o cliente de consola veem os mesmos dados.
 
-## 1. Arquitetura: FastAPI e integração com o servidor gRPC (Elemento B)
+## 1. Arquitetura (Elemento B)
 
 ```
 Browser ──HTTP/WebSocket──> Servidor Web (FastAPI) ──gRPC──> Gateway ──> Barrels / Fila
@@ -17,16 +17,19 @@ Browser ──HTTP/WebSocket──> Servidor Web (FastAPI) ──gRPC──> Gat
 `static/` tem o CSS e o JavaScript. Para acrescentar uma página: rota no controller, dados pelo service,
 template novo.
 
-**Processos e threads.** O servidor Web é um processo uvicorn. As rotas das páginas são `def` (o stub gRPC é
-bloqueante) e correm no *thread pool* do FastAPI; os WebSockets correm no *event loop*; uma thread
-`watch-stats` mantém a stream das estatísticas. Há um só canal gRPC para a Gateway, partilhado pelas threads.
+**Processos, threads e sockets.** O servidor Web é um processo uvicorn. As rotas das páginas são `def` (o stub
+gRPC é bloqueante) e correm no *thread pool* do FastAPI; os WebSockets correm no *event loop*; uma thread
+`watch-stats` mantém a stream das estatísticas. Cada browser abre ligações HTTP e um WebSocket (`/ws/stats`) ao
+servidor Web; este tem um só canal gRPC (TCP) para a Gateway, partilhado pelas threads.
 
-**Integração.** `services/gateway.py` chama `Submit` (timeout 15 s: a Gateway pode tentar a Fila 3 vezes),
+## 2. Integração do FastAPI com o servidor RPC (Elemento B)
+
+`services/gateway.py` chama `Submit` (timeout 15 s: a Gateway pode tentar a Fila 3 vezes),
 `Search` e `Inbound` (10 s). O `pages.py` valida o que vem do browser antes da chamada remota (página inválida
 ou negativa passa a 0, por ser `uint32`; pesquisa vazia não chama a Gateway). Um `grpc.RpcError` vira uma frase
 simples e o detalhe só vai para a consola. A paginação é calculada no controller, não no template.
 
-## 2. WebSockets (Elemento B)
+## 3. WebSockets e integração com o servidor RPC (Elemento B)
 
 A página inicial mostra, sem refresh, as 10 pesquisas mais comuns (em barras) e os Barrels ativos.
 
@@ -38,7 +41,7 @@ A página inicial mostra, sem refresh, as 10 pesquisas mais comuns (em barras) e
   meio recebe o último estado. Se a Gateway cair, há um único aviso e a thread religa (1, 2, 4, 5 s).
 - **Browser (`stats.js`):** `wss://` em HTTPS, `textContent` (sem XSS), religação ao fim de 2 s.
 
-## 3. Integração com serviços REST (Elemento A)
+## 4. Integração com serviços REST e OAuth 2.0 (Elemento A)
 
 Os serviços são chamados com `requests`, sem bibliotecas que escondam o protocolo. As chaves ficam em
 `segredos.json`, fora do git.
@@ -69,12 +72,6 @@ correr o `gen-proto.bat`.
 **HTTPS.** O `gerar-certificado.bat` cria um certificado autoassinado em `certs/` (fora do git). Se existir, o
 uvicorn arranca com SSL; os WebSockets passam a `wss://` e os cookies a `secure`.
 
-## 4. Distribuição de tarefas
-
-- **Elemento A (José Pedro):** GitHub com OAuth 2.0, análise com IA, prioridade na Fila, HTTPS, README.
-- **Elemento B (Francisco Bernardo):** páginas e templates, WebSockets das estatísticas, CSS (incl. telemóvel).
-- **Em comum:** esqueleto MVC, testes e relatório.
-
 ## 5. Testes
 
 Com a Fila, 2 Barrels, a Gateway, 1 Downloader e o servidor Web a correr.
@@ -102,3 +99,9 @@ Com a Fila, 2 Barrels, a Gateway, 1 Downloader e o servidor Web a correr.
 | 19 | Gateway cai e volta → um aviso e religação automática | ✔ |
 | 20 | Telemóvel (375 px): nenhuma página com scroll horizontal | ✔ |
 | 21 | Sistema distribuído por 2 PCs (Web e b2 no PC2) | Por ensaiar |
+
+## 6. Distribuição de tarefas
+
+- **Elemento A (José Pedro):** GitHub com OAuth 2.0, análise com IA, prioridade na Fila, HTTPS, README.
+- **Elemento B (Francisco Bernardo):** páginas e templates, WebSockets das estatísticas, CSS (incl. telemóvel).
+- **Em comum:** esqueleto MVC, testes e relatório.

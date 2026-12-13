@@ -76,7 +76,7 @@ Os dados ficam em `data/`: `b1.log` e `b2.log` (índice de cada Barrel) e `queue
 
 1. Os dois PCs na mesma rede (de preferência o hotspot de um telemóvel; a rede da universidade pode bloquear ligações entre portáteis).
 2. Ver o IP de cada PC com `ipconfig` (linha "IPv4 Address").
-3. Editar o `config2pc.json` (já está no repositório), igual nos dois PCs, com os IPs reais. PC1 = Fila, Gateway e b1; PC2 = b2 e servidor Web. Por exemplo:
+3. Editar o `config2pc.json` (já está no repositório), igual nos dois PCs, com os IPs reais. PC1 = Fila, Gateway, b1, Downloader e Cliente; PC2 = b2 e servidor Web. Por exemplo:
    ```json
    { "queue": "192.168.1.10:40050", "gateway": "192.168.1.10:40051",
      "web": "192.168.1.20:8000",
@@ -86,12 +86,12 @@ Os dados ficam em `data/`: `b1.log` e `b2.log` (índice de cada Barrel) e `queue
 4. Em cada PC, antes de arrancar: `set GOOGOL_CONFIG=%CD%\config2pc.json` (cmd) ou
    `$env:GOOGOL_CONFIG = "$PWD\config2pc.json"` (PowerShell), e arrancar só os componentes desse PC,
    como na defesa: `arrancar.bat fila b1 gateway downloader cliente` no PC1 e `arrancar.bat b2 web` no PC2
-   (o browser também no PC2, em `http://localhost:8000`).
+   (o browser também no PC2, em `https://localhost:8000`, ou `http://` se não houver `certs\`).
 5. Na primeira vez, permitir o acesso do Python à rede quando a Firewall do Windows perguntar.
 
 ## Acrescentar um Barrel (b3)
 
-Acrescentar `{"id": "b3", "address": "localhost:50054"}` à lista `barrels` do `config.json`, arrancar
+Acrescentar `{"id": "b3", "address": "localhost:40054"}` à lista `barrels` do `config.json`, arrancar
 `arrancar.bat b3` e reiniciar a Gateway e os Downloaders. O b3 sincroniza-se com os outros (fica
 `SYNCING` até acabar, e só depois recebe pesquisas).
 

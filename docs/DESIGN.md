@@ -18,10 +18,10 @@ Material da cadeira usado: t05 (semânticas, idempotência), t06 (callbacks/stre
 
 | Processo | Porto | Estado |
 |---|---|---|
-| `python -m queue_server` | 50050 | fila + vistos + leases (persistido) |
-| `python -m gateway` | 50051 | sem índice; só estatísticas em memória |
-| `python -m barrel --id b1` | 50061 | índice completo + log |
-| `python -m barrel --id b2` | 50062 | idem |
+| `python -m queue_server` | 40050 | fila + vistos + leases (persistido) |
+| `python -m gateway` | 40051 | sem índice; só estatísticas em memória |
+| `python -m barrel --id b1` | 40052 | índice completo + log |
+| `python -m barrel --id b2` | 40053 | idem |
 | `python -m downloader` × N | — | nenhum (só `seq` em memória) |
 | `python -m client` | — | nenhum |
 

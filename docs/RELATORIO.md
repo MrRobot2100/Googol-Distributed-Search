@@ -8,9 +8,9 @@ O Googol é um motor de pesquisa distribuído em **Python + gRPC**. O contrato e
 
 | Processo | Porto | Papel |
 |---|---|---|
-| `queue_server` | 50050 | Fila de URLs por visitar (leases, persistência) |
-| `gateway` | 50051 | Único ponto de entrada dos clientes; não guarda índice |
-| `barrel --id b1` / `b2` | 50052 / 50053 | Réplicas do índice (índice invertido, backlinks, log em disco) |
+| `queue_server` | 40050 | Fila de URLs por visitar (leases, persistência) |
+| `gateway` | 40051 | Único ponto de entrada dos clientes; não guarda índice |
+| `barrel --id b1` / `b2` | 40052 / 40053 | Réplicas do índice (índice invertido, backlinks, log em disco) |
 | `downloader` (N) | — | Crawlers em paralelo |
 | `client` | — | Interface de consola; fala só com a Gateway |
 
