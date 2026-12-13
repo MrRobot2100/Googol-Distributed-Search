@@ -84,13 +84,13 @@ Com a Fila, 2 Barrels, a Gateway, 1 Downloader e o servidor Web a correr.
 | 1 | Login com o GitHub; `state` falso → 400; sem login → login e volta à pesquisa | ✔ |
 | 2 | Token inválido (401) → cookie apagado e novo login; sem `segredos.json` → 503 com mensagem | ✔ |
 | 3 | "Indexar 5 ficheiros do GitHub" → 5 URLs enviados à Fila e mostrados | ✔ |
-| 4 | F5 depois do botão do GitHub não reenvia os URLs | Por testar |
+| 4 | F5 depois do botão do GitHub não reenvia os URLs | ✔ |
 | 5 | `gh_url=javascript:…` não aparece como link | ✔ |
 | 6 | IA: análise em português a partir das citações; conta 1 pesquisa no top 10 | ✔ |
 | 7 | IA com 50 citações enormes → cortado a 10 × 300; sem chave → mensagem simples | ✔ |
 | 8 | Prioridade: com 16 086 URLs pendentes, URL fica pesquisável em 3 s | ✔ |
 | 9 | HTTPS: pesquisa, IA e `wss://` funcionam; cookies `Secure` só em HTTPS | ✔ |
-| 10 | Login com o GitHub em HTTPS | Por testar |
+| 10 | Login com o GitHub em HTTPS | ✔ |
 | 11 | 25 resultados: 10 por página, "página 1 de 3", Anterior/Seguinte corretos | ✔ |
 | 12 | `?page=-1`, `?page=abc`, `?page=9` → página 1 ou mensagem, nunca erro 500 | ✔ |
 | 13 | Pesquisa vazia e `/inbound` sem URL → mensagem, sem chamar a Gateway | ✔ |
