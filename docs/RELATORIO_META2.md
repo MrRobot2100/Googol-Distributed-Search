@@ -82,7 +82,7 @@ Com a Fila, 2 Barrels, a Gateway, 1 Downloader e o servidor Web a correr.
 | # | Descrição | Resultado |
 |---|---|---|
 | 1 | Login com o GitHub; `state` falso → 400; sem login → login e volta à pesquisa | ✔ |
-| 2 | Token inválido (401) → cookie apagado e novo login | ✔ |
+| 2 | Token inválido (401) → cookie apagado e novo login; sem `segredos.json` → 503 com mensagem | ✔ |
 | 3 | "Indexar 5 ficheiros do GitHub" → 5 URLs enviados à Fila e mostrados | ✔ |
 | 4 | F5 depois do botão do GitHub não reenvia os URLs | Por testar |
 | 5 | `gh_url=javascript:…` não aparece como link | ✔ |
