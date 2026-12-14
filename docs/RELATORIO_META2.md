@@ -98,7 +98,7 @@ Com a Fila, 2 Barrels, a Gateway, 1 Downloader e o servidor Web a correr.
 | 18 | 3 s sem atividade → nenhuma mensagem; 2.º browser a meio recebe o estado | ✔ |
 | 19 | Gateway cai e volta → um aviso e religação automática | ✔ |
 | 20 | Telemóvel (375 px): nenhuma página com scroll horizontal | ✔ |
-| 21 | Sistema distribuído por 2 PCs (Web e b2 no PC2) | Por ensaiar |
+| 21 | Sistema distribuído por 2 PCs (Web e b2 no PC2): b1 e b2 ACTIVE, round-robin entre PCs, índices iguais | ✔ |
 
 ## 6. Distribuição de tarefas
 
